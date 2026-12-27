@@ -63,7 +63,8 @@ export function isSeasonDataFresh(seasonDataUpdatedAt: number | null | undefined
 // season layout is still fresh, so the common watch/unwatch toggle needs no follow-up
 // updateNextEpisode action (which costs an action call plus its internal query and
 // mutation). Returns false when the season data is missing or stale - then the caller's
-// client must run the TMDB-fetching action as before.
+// client must run the TMDB-fetching action as before. Stale data is used anyway meanwhile, so
+// the show never goes back to the episode that was just watched.
 export async function recomputeNextEpisodeInDb(
   context: MutationCtx,
   userId: string,
@@ -76,8 +77,6 @@ export async function recomputeNextEpisodeInDb(
     .unique()
 
   if (!existing) return false
-  if (!allowStale && !isSeasonDataFresh(existing.seasonDataUpdatedAt, Date.now())) return false
-
   const watchedEpisodes = await context.db
     .query('episode')
     .withIndex('by_user_show', q => q.eq('userId', userId).eq('showTmdbId', showTmdbId))
@@ -87,5 +86,5 @@ export async function recomputeNextEpisodeInDb(
 
   await context.db.patch(existing._id, computed)
 
-  return true
+  return allowStale || isSeasonDataFresh(existing.seasonDataUpdatedAt, Date.now())
 }

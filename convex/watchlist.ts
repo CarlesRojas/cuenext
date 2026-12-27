@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import type { MovieSectionItem, TvSectionItem } from '../src/type/section'
 import type { QueryCtx } from './_generated/server'
 import { query } from './_generated/server'
-import { isShowFinished } from './lib/nextEpisodeCompute'
+import { groupMovieItems, groupTvItems } from './lib/sections'
 import { loadUserMovies, loadUserShows } from './lib/userShows'
 import { requireUser } from './requireUser'
 
@@ -11,23 +11,17 @@ import { requireUser } from './requireUser'
 export async function buildTvSections(context: QueryCtx, userId: string) {
   const { follows, stoppedShowIds, nextEpisodeByShow } = await loadUserShows(context, userId)
 
-  const watchNext: TvSectionItem[] = []
-  const haventStarted: TvSectionItem[] = []
-  const stoppedWatching: TvSectionItem[] = []
-  const finished: TvSectionItem[] = []
-  const waitingForEpisodes: TvSectionItem[] = []
+  const items: TvSectionItem[] = []
 
   for (const follow of follows) {
     const nextEp = nextEpisodeByShow.get(follow.tmdbId)
     if (!nextEp) continue
 
-    const isStopped = stoppedShowIds.has(follow.tmdbId)
-
-    const item: TvSectionItem = {
+    items.push({
       id: `${follow.tmdbId}-${nextEp.seasonNumber}-${nextEp.episodeNumber}`,
       showTmdbId: follow.tmdbId,
       lastWatchedAt: nextEp.lastWatchedAt,
-      manuallyStopped: isStopped,
+      manuallyStopped: stoppedShowIds.has(follow.tmdbId),
       seasonNumber: nextEp.seasonNumber,
       episodeNumber: nextEp.episodeNumber,
       followedAt: follow.followedAt,
@@ -37,35 +31,19 @@ export async function buildTvSections(context: QueryCtx, userId: string) {
       poster: follow.poster,
       backdrop: follow.backdrop,
       numberOfSeasons: nextEp.numberOfSeasons,
-    }
-
-    const noMoreEpisodes = nextEp.seasonNumber === -1 && nextEp.episodeNumber === -1
-
-    if (isShowFinished(nextEp)) finished.push(item)
-    else if (isStopped) stoppedWatching.push(item)
-    else if (noMoreEpisodes) waitingForEpisodes.push(item)
-    else if (nextEp.seasonNumber === 0 && nextEp.episodeNumber === 0) haventStarted.push(item)
-    else watchNext.push(item)
+      seasonEpisodeCounts: nextEp.seasonEpisodeCounts,
+      seasonFirstEpisodeIndex: nextEp.seasonFirstEpisodeIndex,
+    })
   }
 
-  watchNext.sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0))
-  haventStarted.sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0))
-  stoppedWatching.sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0))
-  finished.sort((a, b) => (b.lastWatchedAt || 0) - (a.lastWatchedAt || 0))
-  waitingForEpisodes.sort((a, b) => (b.lastWatchedAt || 0) - (a.lastWatchedAt || 0))
-
-  return { watchNext, haventStarted, stoppedWatching, finished, waitingForEpisodes }
+  return groupTvItems(items)
 }
 
 export async function buildMovieSections(context: QueryCtx, userId: string) {
   const { follows, watchedAtByMovie } = await loadUserMovies(context, userId)
 
-  const watchNext: MovieSectionItem[] = []
-  const unreleased: MovieSectionItem[] = []
-  const finished: MovieSectionItem[] = []
-
-  for (const follow of follows) {
-    const item: MovieSectionItem = {
+  const items = follows.map(
+    (follow): MovieSectionItem => ({
       tmdbId: follow.tmdbId,
       watchedAt: watchedAtByMovie.get(follow.tmdbId) || null,
       followedAt: follow.followedAt,
@@ -73,18 +51,10 @@ export async function buildMovieSections(context: QueryCtx, userId: string) {
       poster: follow.poster,
       backdrop: follow.backdrop,
       releaseDate: follow.releaseDate,
-    }
+    }),
+  )
 
-    if (item.watchedAt) finished.push(item)
-    else if (item.releaseDate > Date.now()) unreleased.push(item)
-    else watchNext.push(item)
-  }
-
-  watchNext.sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0))
-  unreleased.sort((a, b) => (b.followedAt || 0) - (a.followedAt || 0))
-  finished.sort((a, b) => (b.watchedAt || 0) - (a.watchedAt || 0))
-
-  return { watchNext, unreleased, finished }
+  return groupMovieItems(items, Date.now())
 }
 
 export const getTvSections = query({

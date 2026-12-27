@@ -21,6 +21,10 @@ export type TvSectionItem = {
   name: string
   poster?: string | null
   backdrop?: string | null
+
+  // To know the next episode before the server answers
+  seasonEpisodeCounts?: number[]
+  seasonFirstEpisodeIndex?: number[]
 }
 
 export type MovieSectionItem = {
