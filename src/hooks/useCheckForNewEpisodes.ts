@@ -1,5 +1,4 @@
 import type { TvSectionItem } from '#/type/section'
-import { processBatched } from '#/utils/processBatched'
 import { useClerk } from '@clerk/tanstack-react-start'
 import { useAction } from 'convex/react'
 import { useEffect, useRef } from 'react'
@@ -14,7 +13,7 @@ const useCheckForNewEpisodes = ({ waitingForEpisodes }: Props) => {
 
   const isCheckingRef = useRef(false)
 
-  const updateNextEpisode = useAction(api.nextEpisode.updateNextEpisode)
+  const refreshNextEpisodes = useAction(api.nextEpisode.refreshNextEpisodes)
   const [lastCheckedAt, setLastCheckedAt] = useLocalStorage<string | null>(
     'CUENEXT_LAST_CHECK_FOR_NEW_EPISODES_AT',
     null,
@@ -31,12 +30,11 @@ const useCheckForNewEpisodes = ({ waitingForEpisodes }: Props) => {
 
     setLastCheckedAt(new Date().toISOString())
 
-    const process = async () => {
-      await processBatched(waitingForEpisodes, item => updateNextEpisode({ tmdbId: item.showTmdbId, forceFetch: true }))
-      isCheckingRef.current = false
-    }
-
-    process()
+    refreshNextEpisodes({ tmdbIds: waitingForEpisodes.map(item => item.showTmdbId) })
+      .catch(error => console.error('Failed to check for new episodes:', error))
+      .finally(() => {
+        isCheckingRef.current = false
+      })
   }, [waitingForEpisodes, lastCheckedAt, isSignedIn])
 }
 
