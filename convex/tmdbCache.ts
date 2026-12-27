@@ -1,8 +1,9 @@
 import { v } from 'convex/values'
 import type { z } from 'zod'
-import { api } from './_generated/api'
-import type { ActionCtx } from './_generated/server'
-import { mutation, query } from './_generated/server'
+import { processBatched } from '../src/utils/processBatched'
+import { api, internal } from './_generated/api'
+import type { ActionCtx, MutationCtx } from './_generated/server'
+import { internalMutation, internalQuery, mutation, query } from './_generated/server'
 import { fetchTmdb } from './lib/tmdbClient'
 
 export const CACHE_DURATIONS = {
@@ -95,6 +96,87 @@ export async function fetchTmdbCachedWithMeta<T extends z.ZodTypeAny>(
   return { data: freshData, fromCache: false }
 }
 
+// Rows per transaction. Each row holds a whole TMDB response, and a transaction can read at
+// most 16 MiB.
+const BATCH_SIZE = 25
+
+// Same as fetchTmdbCached for many endpoints at once: the cache is read in a few batched
+// queries instead of one round trip per endpoint, and TMDB is only asked, in parallel, for
+// what is missing. An endpoint that fails comes back as null, so one bad title doesn't
+// break a whole list.
+export async function fetchTmdbCachedMany<T extends z.ZodTypeAny>(
+  context: ActionCtx,
+  schema: T,
+  endpoints: string[],
+): Promise<({ data: z.infer<T>; fromCache: boolean } | null)[]> {
+  const batches: string[][] = []
+  for (let i = 0; i < endpoints.length; i += BATCH_SIZE) batches.push(endpoints.slice(i, i + BATCH_SIZE))
+
+  const cached = (
+    await Promise.all(batches.map(batch => context.runQuery(internal.tmdbCache.getCachedMany, { endpoints: batch })))
+  ).flat()
+
+  const missing = endpoints.filter((_, index) => cached[index] === null)
+
+  const fetched = await processBatched(
+    missing,
+    async endpoint => {
+      try {
+        return { endpoint, data: await fetchTmdb(schema, endpoint) }
+      } catch (error) {
+        console.error(`Failed to fetch ${endpoint}:`, error)
+        return { endpoint, data: null }
+      }
+    },
+    BATCH_SIZE,
+    100,
+  )
+
+  const createdAt = Date.now()
+  const rows = fetched
+    .filter(({ data }) => data !== null)
+    .map(row => ({ ...row, createdAt, expiresAt: createdAt + getTimeUntilNextDay() }))
+
+  await Promise.all(
+    Array.from({ length: Math.ceil(rows.length / BATCH_SIZE) }, (_, i) =>
+      context.runMutation(internal.tmdbCache.setCachedMany, { rows: rows.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE) }),
+    ),
+  )
+
+  const fetchedByEndpoint = new Map(fetched.map(({ endpoint, data }) => [endpoint, data]))
+
+  return endpoints.map((endpoint, index) => {
+    if (cached[index] !== null) {
+      const parsed = schema.safeParse(cached[index])
+      if (parsed.success) return { data: parsed.data, fromCache: true }
+
+      console.error(`Invalid cached data for ${endpoint}:`, parsed.error)
+      return null
+    }
+
+    const data = fetchedByEndpoint.get(endpoint)
+    return data ? { data, fromCache: false } : null
+  })
+}
+
+export const getCachedMany = internalQuery({
+  args: { endpoints: v.array(v.string()) },
+  handler: async (context, { endpoints }): Promise<any[]> => {
+    const now = Date.now()
+
+    const rows = await Promise.all(
+      endpoints.map(endpoint =>
+        context.db
+          .query('tmdbCache')
+          .withIndex('by_endpoint', q => q.eq('endpoint', endpoint))
+          .unique(),
+      ),
+    )
+
+    return rows.map(row => (row && row.expiresAt >= now ? row.data : null))
+  },
+})
+
 export const getCachedData = query({
   args: { endpoint: v.string() },
   handler: async (context, { endpoint }) => {
@@ -105,22 +187,37 @@ export const getCachedData = query({
   },
 })
 
-export const setCachedData = mutation({
-  args: {
-    endpoint: v.string(),
-    data: v.any(),
-    createdAt: v.number(),
-    expiresAt: v.number(),
-  },
-  handler: async (context, args) => {
-    const existing = await context.db
-      .query('tmdbCache')
-      .withIndex('by_endpoint', q => q.eq('endpoint', args.endpoint))
-      .unique()
+const cacheRow = {
+  endpoint: v.string(),
+  data: v.any(),
+  createdAt: v.number(),
+  expiresAt: v.number(),
+}
 
-    if (existing)
-      await context.db.patch(existing._id, { data: args.data, createdAt: args.createdAt, expiresAt: args.expiresAt })
-    else await context.db.insert('tmdbCache', args)
+async function upsertCacheRow(
+  context: MutationCtx,
+  row: { endpoint: string; data?: any; createdAt: number; expiresAt: number },
+) {
+  const existing = await context.db
+    .query('tmdbCache')
+    .withIndex('by_endpoint', q => q.eq('endpoint', row.endpoint))
+    .unique()
+
+  const { endpoint, data, createdAt, expiresAt } = row
+
+  if (existing) await context.db.patch(existing._id, { data, createdAt, expiresAt })
+  else await context.db.insert('tmdbCache', { endpoint, data, createdAt, expiresAt })
+}
+
+export const setCachedData = mutation({
+  args: cacheRow,
+  handler: async (context, args) => await upsertCacheRow(context, args),
+})
+
+export const setCachedMany = internalMutation({
+  args: { rows: v.array(v.object(cacheRow)) },
+  handler: async (context, { rows }) => {
+    for (const row of rows) await upsertCacheRow(context, row)
   },
 })
 
