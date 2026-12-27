@@ -7,19 +7,15 @@ import { useQuery } from '@tanstack/react-query'
 // Every rating the signed-in user has given, keyed by title. Poster grids can hold dozens
 // of covers, so they all read their rating from this one shared subscription rather than
 // each opening its own.
-export function useMyRatings() {
+export function useMyRating(type: MediaType, tmdbId: number) {
   const isSignedIn = useIsSignedIn()
 
-  const { data } = useQuery({ ...convexQuery(api.reviews.getMyRatings, {}), enabled: isSignedIn })
+  const { data } = useQuery({
+    ...convexQuery(api.reviews.getMyRatings, {}),
+    enabled: isSignedIn,
+    // Selecting it means a cover is only drawn again when its own rating changes
+    select: ratings => ratings.find(rating => rating.type === type && rating.tmdbId === tmdbId)?.rating ?? null,
+  })
 
-  const ratings = new Map<string, number>()
-  for (const rating of data ?? []) ratings.set(`${rating.type}-${rating.tmdbId}`, rating.rating)
-
-  return ratings
-}
-
-export function useMyRating(type: MediaType, tmdbId: number) {
-  const ratings = useMyRatings()
-
-  return ratings.get(`${type}-${tmdbId}`) ?? null
+  return data ?? null
 }

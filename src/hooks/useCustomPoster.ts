@@ -13,7 +13,8 @@ export function useCustomPoster(type: MediaType | undefined, tmdbId: number | un
   const { data } = useQuery({
     ...convexQuery(api.customPoster.getMyCustomPosters, {}),
     enabled: isSignedIn,
+    select: posters => posters.find(custom => custom.type === type && custom.tmdbId === tmdbId)?.poster ?? null,
   })
 
-  return data?.find(custom => custom.type === type && custom.tmdbId === tmdbId)?.poster ?? null
+  return data ?? null
 }

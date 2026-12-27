@@ -6,6 +6,7 @@ import { Button } from '#/component/ui/button'
 import { User } from '#/component/User'
 import useSearchParams from '#/hooks/useSearchParams'
 import { useViewportHeight } from '#/hooks/useViewportHeight'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
@@ -20,7 +21,7 @@ import type { LinkProps } from '@tanstack/react-router'
 import { ClientOnly, Link, useLocation } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
-import { useLocalStorage, useWindowSize } from 'usehooks-ts'
+import { useLocalStorage } from 'usehooks-ts'
 
 type NavItem = {
   to: NonNullable<LinkProps['to']>
@@ -44,7 +45,7 @@ export default function AppShell({ children }: AppShellProps) {
   const location = useLocation()
 
   const { visualHeight, fullHeight } = useViewportHeight()
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const scrollContainer = useRef<HTMLDivElement>(null)

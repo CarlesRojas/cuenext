@@ -5,13 +5,13 @@ import FollowMovie from '#/component/FollowMovie'
 import { InfiniteMediaList } from '#/component/InfiniteMediaList'
 import RowCard from '#/component/RowCard'
 import useSearchParams from '#/hooks/useSearchParams'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import { getCategory } from '#/type/category'
 import { getListTitle, SeeAllList } from '#/type/discover'
 import type { TmdbMovieMinimal, TmdbTvMinimal } from '#/type/tmdb'
 import { UrlParamsSchema } from '#/type/url'
 import { createFileRoute } from '@tanstack/react-router'
-import { useWindowSize } from 'usehooks-ts'
 
 export const Route = createFileRoute('/see-all/$list')({
   component: RouteComponent,
@@ -34,7 +34,7 @@ function RouteComponent() {
   const withGenres = category?.genres[media]
   const genreParams: Record<string, string> = withGenres ? { with_genres: withGenres } : {}
 
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const today = new Date()

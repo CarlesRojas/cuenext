@@ -8,11 +8,11 @@ import { ShowSeasons } from '#/component/ShowSeasons'
 import { Videos } from '#/component/Videos'
 import { WatchProviders } from '#/component/WatchProviders'
 import { useMediaExtras } from '#/hooks/useMediaExtras'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { useWindowSize } from 'usehooks-ts'
 
 export const Route = createFileRoute('/media/$media/$tmdbId')({
   component: RouteComponent,
@@ -23,7 +23,7 @@ function RouteComponent() {
   const tmdbIdNumber = Number(tmdbId)
 
   const [showHeader, setShowHeader] = useState(false)
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const { movie, show } = useMediaExtras(media as MediaType, tmdbIdNumber)
