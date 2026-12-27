@@ -1,5 +1,5 @@
 import { CATEGORY_SLUGS } from '#/type/category'
-import z from 'zod'
+import * as z from 'zod'
 
 export const UrlParamsSchema = z.object({
   query: z.string().optional(),

@@ -3,7 +3,7 @@ import { nativeSignInDoneUrl } from '#/lib/nativeSignIn'
 import { useAuth, useClerk } from '@clerk/tanstack-react-start'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import z from 'zod'
+import * as z from 'zod'
 
 // Google sign in breaks inside the iOS app's web view, so the app opens this page in a system sign in sheet
 // (ASWebAuthenticationSession). Once signed in, /native-sign-in/done hands the session back to the app.

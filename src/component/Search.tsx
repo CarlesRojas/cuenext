@@ -5,12 +5,10 @@ import useSearchParams from '#/hooks/useSearchParams'
 import { cn } from '#/lib/cn'
 import { faMagnifyingGlass } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useForm } from '@tanstack/react-form'
 import { useLocation, useNavigate } from '@tanstack/react-router'
-import type { RefObject } from 'react'
+import type { FormEvent, RefObject } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useDebounceCallback, useOnClickOutside } from 'usehooks-ts'
-import z from 'zod'
 
 interface Props {
   isMobile?: boolean
@@ -24,7 +22,6 @@ export function Search({ isMobile = false, mobileTabsWidth, isExpanded = false, 
   const navigate = useNavigate()
   const location = useLocation()
 
-  const formSchema = z.object({ query: z.string() })
   const inputRef = useRef<HTMLInputElement>(null)
   const [contractAfterSearch, setContractAfterSearch] = useState(false)
 
@@ -38,23 +35,24 @@ export function Search({ isMobile = false, mobileTabsWidth, isExpanded = false, 
     })
   }
 
-  const form = useForm({
-    defaultValues: { query: urlQuery ?? '' },
-    validators: { onSubmit: formSchema },
-    onSubmit: async ({ value: { query } }) => performSearch(query),
-  })
+  const [query, setQuery] = useState(urlQuery ?? '')
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    performSearch(query)
+  }
 
   const debouncedSearch = useDebounceCallback(performSearch, 500)
 
-  useEffect(() => form.setFieldValue('query', urlQuery ?? ''), [location.pathname, form])
+  useEffect(() => setQuery(urlQuery ?? ''), [location.pathname])
 
-  const handleClear = (field: any) => {
-    field.handleChange('')
+  const handleClear = () => {
+    setQuery('')
     navigate({ to: location.pathname, replace: true, search: { media } })
   }
 
-  const handleInputChange = (field: any, value: string) => {
-    field.handleChange(value)
+  const handleInputChange = (value: string) => {
+    setQuery(value)
     debouncedSearch(value)
   }
 
@@ -70,60 +68,44 @@ export function Search({ isMobile = false, mobileTabsWidth, isExpanded = false, 
     return (
       <LiquidGlass className="relative w-full rounded-full bg-neutral-800/40">
         <form
-          onSubmit={e => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
+          onSubmit={handleSubmit}
           className="relative flex w-full items-center justify-between px-1"
           ref={searchRef}
           autoComplete="off"
         >
-          <form.Field
-            name="query"
-            children={field => {
-              return (
-                <Input
-                  placeholder={media === 'movie' ? 'Search movies...' : 'Search TV shows...'}
-                  value={field.state.value}
-                  onChange={e => handleInputChange(field, e.target.value)}
-                  onBlur={field.handleBlur}
-                  onClear={isExpanded && field.state.value ? () => handleClear(field) : undefined}
-                  ref={inputRef}
-                  containerClassName={cn(
-                    'duration-slow w-full max-w-full px-0 opacity-100 transition-[max-width,opacity]',
-                    !isExpanded && 'pointer-events-none max-w-0 opacity-0',
-                  )}
-                  disabled={!isExpanded}
-                />
-              )
-            }}
-          />
-
-          <form.Subscribe
-            selector={state => [state.canSubmit, state.values.query] as const}
-            children={([canSubmit, query]) => (
-              <Button
-                type={isExpanded ? 'submit' : 'button'}
-                size="iconSmall"
-                variant={isExpanded ? 'default' : 'ghost'}
-                onClick={
-                  isExpanded
-                    ? undefined
-                    : e => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        setIsExpanded(true)
-                        setContractAfterSearch(true)
-
-                        setTimeout(() => inputRef.current?.focus(), 100)
-                      }
-                }
-                disabled={isExpanded && (!canSubmit || !query.trim())}
-              >
-                <FontAwesomeIcon icon={faMagnifyingGlass} />
-              </Button>
+          <Input
+            placeholder={media === 'movie' ? 'Search movies...' : 'Search TV shows...'}
+            value={query}
+            onChange={e => handleInputChange(e.target.value)}
+            onClear={isExpanded && query ? handleClear : undefined}
+            ref={inputRef}
+            containerClassName={cn(
+              'duration-slow w-full max-w-full px-0 opacity-100 transition-[max-width,opacity]',
+              !isExpanded && 'pointer-events-none max-w-0 opacity-0',
             )}
+            disabled={!isExpanded}
           />
+
+          <Button
+            type={isExpanded ? 'submit' : 'button'}
+            size="iconSmall"
+            variant={isExpanded ? 'default' : 'ghost'}
+            onClick={
+              isExpanded
+                ? undefined
+                : e => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setIsExpanded(true)
+                    setContractAfterSearch(true)
+
+                    setTimeout(() => inputRef.current?.focus(), 100)
+                  }
+            }
+            disabled={isExpanded && !query.trim()}
+          >
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </Button>
         </form>
       </LiquidGlass>
     )
@@ -143,10 +125,7 @@ export function Search({ isMobile = false, mobileTabsWidth, isExpanded = false, 
         )}
       >
         <form
-          onSubmit={e => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
+          onSubmit={handleSubmit}
           className={cn(
             'duration-slow relative flex items-center transition-[width,opacity] ease-in-out',
             isExpanded ? 'opacity-100' : 'w-0 opacity-0',
@@ -155,48 +134,36 @@ export function Search({ isMobile = false, mobileTabsWidth, isExpanded = false, 
           autoComplete="off"
         >
           {isExpanded && (
-            <form.Field
-              name="query"
-              children={field => (
-                <Input
-                  placeholder={media === 'movie' ? 'Search movies...' : 'Search TV shows...'}
-                  value={field.state.value}
-                  onChange={e => handleInputChange(field, e.target.value)}
-                  onBlur={field.handleBlur}
-                  onClear={field.state.value ? () => handleClear(field) : undefined}
-                  autoFocus
-                  containerClassName="w-full"
-                />
-              )}
+            <Input
+              placeholder={media === 'movie' ? 'Search movies...' : 'Search TV shows...'}
+              value={query}
+              onChange={e => handleInputChange(e.target.value)}
+              onClear={query ? handleClear : undefined}
+              autoFocus
+              containerClassName="w-full"
             />
           )}
         </form>
 
-        <form.Subscribe
-          selector={state => [state.canSubmit, state.values.query] as const}
-          children={([canSubmit, query]) => (
-            <Button
-              type={isExpanded ? 'submit' : 'button'}
-              variant={isExpanded ? 'default' : 'ghost'}
-              size="icon"
-              onClick={() => {
-                if (isExpanded) {
-                  form.handleSubmit()
-                  return
-                }
+        <Button
+          type={isExpanded ? 'submit' : 'button'}
+          variant={isExpanded ? 'default' : 'ghost'}
+          size="icon"
+          onClick={() => {
+            if (isExpanded) {
+              performSearch(query)
+              return
+            }
 
-                if (!location.pathname.startsWith('/search'))
-                  navigate({ to: '/search', replace: false, search: { media } })
+            if (!location.pathname.startsWith('/search')) navigate({ to: '/search', replace: false, search: { media } })
 
-                setIsExpanded(true)
-              }}
-              disabled={isExpanded && (!canSubmit || !query.trim())}
-              className="m-1.5 size-12 max-h-12 min-h-12 max-w-12 min-w-12"
-            >
-              <FontAwesomeIcon icon={faMagnifyingGlass} size="lg" />
-            </Button>
-          )}
-        />
+            setIsExpanded(true)
+          }}
+          disabled={isExpanded && !query.trim()}
+          className="m-1.5 size-12 max-h-12 min-h-12 max-w-12 min-w-12"
+        >
+          <FontAwesomeIcon icon={faMagnifyingGlass} size="lg" />
+        </Button>
       </div>
     </LiquidGlass>
   )
