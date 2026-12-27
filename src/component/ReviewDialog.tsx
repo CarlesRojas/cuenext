@@ -9,7 +9,7 @@ import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
 import { faTimes, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 interface ReviewDialogProps {
   type: MediaType
@@ -37,8 +37,9 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
   // What was written when saving failed, so nobody has to write it again.
   const unsavedDraft = useRef<{ rating: number; content: string } | null>(null)
 
-  // Reopening starts from whatever is stored, so an edit never begins from a stale draft.
-  useEffect(() => {
+  // Reopening starts from whatever is stored, so an edit never begins from a stale draft. Set before
+  // painting, because the dialog grows with the text.
+  useLayoutEffect(() => {
     if (!open) {
       unsavedDraft.current = null
       return
