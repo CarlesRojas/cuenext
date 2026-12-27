@@ -142,7 +142,7 @@ export interface WidgetSection {
   items: WidgetItem[]
 }
 
-const imageUrl = (poster?: string | null, backdrop?: string | null) => {
+export const imageUrl = (poster?: string | null, backdrop?: string | null) => {
   const path = poster || backdrop
   return path ? `${TMDB_IMAGE_BASE_URL}/w342${path}` : null
 }

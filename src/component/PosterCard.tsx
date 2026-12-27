@@ -1,6 +1,7 @@
 import { PosterRateButton } from '#/component/PosterRateButton'
 import { ProgressiveImage } from '#/component/ProgressiveImage'
 import { Button } from '#/component/ui/button'
+import { useCustomPoster } from '#/hooks/useCustomPoster'
 import useSearchParams from '#/hooks/useSearchParams'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
@@ -48,6 +49,10 @@ type Props = LoadingProps | LoadedProps
 
 export function PosterCard(props: Props) {
   const searchParams = useSearchParams()
+  const customPoster = useCustomPoster(
+    props.isLoading ? undefined : props.media,
+    props.isLoading ? undefined : props.id,
+  )
   const [hasImage, setHasImage] = useState(true)
 
   if (props.isLoading) {
@@ -106,7 +111,7 @@ export function PosterCard(props: Props) {
         disabled={isWatchLoading || isFollowLoading}
       >
         <ProgressiveImage
-          paths={imagePaths || []}
+          paths={[customPoster, ...(imagePaths || [])]}
           alt={title}
           className="h-full w-full object-cover"
           loading="lazy"
@@ -115,7 +120,7 @@ export function PosterCard(props: Props) {
           onNoImage={() => setHasImage(false)}
         />
 
-        {!hasImage && (
+        {!hasImage && !customPoster && (
           <div className="flex h-full w-full items-center justify-center bg-neutral-800 text-center text-sm text-neutral-500">
             {title}
           </div>

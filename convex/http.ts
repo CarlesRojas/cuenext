@@ -2,7 +2,7 @@ import { httpRouter } from 'convex/server'
 import { internal } from './_generated/api'
 import type { ActionCtx } from './_generated/server'
 import { httpAction } from './_generated/server'
-import { buildDiscoverSections, hashWidgetToken } from './widget'
+import { buildDiscoverSections, hashWidgetToken, imageUrl } from './widget'
 
 // HTTP endpoints for the Android home-screen widget, served on the deployment's
 // .convex.site domain. Authentication is a widget token minted by widget.mintWidgetToken
@@ -42,12 +42,23 @@ const getSections = httpAction(async (context, request) => {
 
   // The user's lists come from the database query; the Discover lists need TMDB, which
   // only actions can reach, so they are built here and appended.
-  const [payload, discoverSections] = await Promise.all([
+  const [payload, discoverSections, customPosters] = await Promise.all([
     context.runQuery(internal.widget.getWidgetSections, { userId, media }),
     buildDiscoverSections(context, media),
+    context.runQuery(internal.customPoster.getCustomPostersOfUser, { userId }),
   ])
 
-  return jsonResponse(200, { ...payload, sections: [...payload.sections, ...discoverSections] })
+  const posterById = new Map(customPosters.filter(row => row.type === media).map(row => [row.tmdbId, row.poster]))
+
+  const sections = [...payload.sections, ...discoverSections].map(section => ({
+    ...section,
+    items: section.items.map(item => ({
+      ...item,
+      posterUrl: imageUrl(posterById.get(item.tmdbId)) ?? item.posterUrl,
+    })),
+  }))
+
+  return jsonResponse(200, { ...payload, sections })
 })
 
 const http = httpRouter()

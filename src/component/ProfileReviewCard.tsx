@@ -3,6 +3,7 @@ import { ReviewDialog } from '#/component/ReviewDialog'
 import { StarRating } from '#/component/StarRating'
 import { Button } from '#/component/ui/button'
 import { ShowMore } from '#/component/ui/show-more'
+import { useCustomPoster } from '#/hooks/useCustomPoster'
 import useSearchParams from '#/hooks/useSearchParams'
 import type { MediaType } from '#/type/media'
 import { faPen, faThumbsUp } from '@fortawesome/free-solid-svg-icons'
@@ -34,6 +35,7 @@ export function ProfileReviewCard({
   upvoteCount,
 }: ProfileReviewCardProps) {
   const searchParams = useSearchParams()
+  const customPoster = useCustomPoster(type, tmdbId)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
   // The author's own upvote is cast automatically, so it is not applause worth showing.
@@ -48,7 +50,7 @@ export function ProfileReviewCard({
         className="duration-slow aspect-2/3 h-fit w-20 min-w-20 overflow-hidden rounded-[14px] border border-neutral-500/40 bg-neutral-900 transition-transform hover:scale-[1.05] focus-visible:scale-[1.05]"
       >
         <ProgressiveImage
-          paths={[poster, backdrop]}
+          paths={[customPoster, poster, backdrop]}
           alt={title}
           className="size-full object-cover object-center"
           loading="lazy"

@@ -239,6 +239,10 @@ export const tmdbCreditsSchema = z.object({
   crew: z.array(tmdbCrewMemberSchema),
 })
 
+export const tmdbPostersSchema = z.object({
+  posters: z.array(z.object({ file_path: z.string() })),
+})
+
 // Sub-responses appended via TMDB's append_to_response are identical to the standalone
 // endpoints except they carry no top-level `id` (it lives on the parent object).
 const tmdbAppendedCreditsSchema = z.object({

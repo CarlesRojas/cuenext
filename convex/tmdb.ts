@@ -7,6 +7,7 @@ import {
   tmdbMovieExtrasSchema,
   tmdbMovieMinimalSchema,
   tmdbMovieSchema,
+  tmdbPostersSchema,
   tmdbReviewsResponseSchema,
   tmdbSeasonSchema,
   tmdbTvExtrasSchema,
@@ -341,6 +342,23 @@ export const getMovieExtras = action({
       })
 
     return result
+  },
+})
+
+// Every poster TMDB has for a title. `language` is what filters images, so leaving it out
+// returns the ones in all languages plus the ones without text.
+export const getPosters = action({
+  args: { type: v.union(v.literal('movie'), v.literal('tv')), tmdbId: v.number() },
+  handler: async (context, args): Promise<string[]> => {
+    const { posters } = await fetchTmdbCached(
+      context,
+      tmdbPostersSchema,
+      `/${args.type}/${args.tmdbId}/images`,
+      {},
+      CACHE_DURATIONS.ONE_DAY,
+    )
+
+    return posters.map(poster => poster.file_path)
   },
 })
 

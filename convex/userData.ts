@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
+import { collectCustomPosters } from './customPoster'
 import { insertReview } from './lib/reviewWrite'
 import { requireIdentity, requireUser } from './requireUser'
 
@@ -33,7 +34,10 @@ export const getExportSnapshot = query({
       .withIndex('by_user', q => q.eq('userId', userId))
       .collect()
 
+    const customPosters = await collectCustomPosters(context, userId)
+
     return {
+      customPosters,
       follows: follows.map(({ type, tmdbId, name, poster, backdrop, releaseDate, followedAt }) => ({
         type,
         tmdbId,
@@ -80,6 +84,7 @@ export const importChunk = mutation({
         }),
       ),
     ),
+    customPosters: v.optional(v.array(v.object({ type: mediaType, tmdbId: v.number(), poster: v.string() }))),
     stopped: v.optional(v.array(v.object({ tmdbId: v.number(), stoppedAt: v.number() }))),
     watchedMovies: v.optional(v.array(v.object({ tmdbId: v.number(), watchedAt: v.number() }))),
     watchedEpisodes: v.optional(
@@ -124,6 +129,19 @@ export const importChunk = mutation({
       if (existing) skipped++
       else {
         await context.db.insert('follow', { userId, ...row })
+        imported++
+      }
+    }
+
+    for (const row of args.customPosters ?? []) {
+      const existing = await context.db
+        .query('customPoster')
+        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', row.type).eq('tmdbId', row.tmdbId))
+        .unique()
+
+      if (existing) skipped++
+      else {
+        await context.db.insert('customPoster', { userId, ...row })
         imported++
       }
     }
