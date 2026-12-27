@@ -100,9 +100,7 @@ export function Videos({ tmdbId, media }: VideosProps) {
   const { movie, show } = useMediaExtras(media, tmdbId)
   const videos = (media === 'movie' ? movie : show).data?.videos
 
-  if (!videos?.results.length) return null
-
-  const sortedVideos = videos.results
+  const sortedVideos = (videos?.results ?? [])
     .filter(video => video.site.toLowerCase() === 'youtube')
 
     .sort((a, b) => {
@@ -115,6 +113,8 @@ export function Videos({ tmdbId, media }: VideosProps) {
       return new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
     })
     .slice(0, 15)
+
+  if (sortedVideos.length === 0) return null
 
   return (
     <Section sectionKey="videos" title="Videos">

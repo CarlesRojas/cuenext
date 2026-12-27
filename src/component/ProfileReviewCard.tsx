@@ -93,3 +93,10 @@ export function ProfileReviewCard({
     </div>
   )
 }
+
+// Same size as a ProfileReviewCard with a long review
+export function ProfileReviewCardSkeleton(_: { isLoading: true }) {
+  return (
+    <div className="h-48 w-80 max-w-[85vw] animate-pulse rounded-[22px] border border-neutral-500/40 bg-neutral-800 shadow-xl" />
+  )
+}

@@ -60,55 +60,30 @@ export function getCountries(codes: string[]): Country[] {
     .filter(Boolean) as Country[]
 }
 
-interface Props {
-  onDetected?: (country: Country) => void
+async function detectCountry(): Promise<Country> {
+  const code = (await detectCountryFromIP().catch(() => detectUserCountry()))?.toUpperCase()
+  const name = code ? isoCountry.getName(code, 'en') : undefined
+
+  return code && name ? { code: code as isoCountry.Alpha2Code, name } : { code: 'ES', name: 'Spain' }
 }
 
-export function useCountryDetection({ onDetected }: Props) {
-  const [cachedCountry, setCachedCountry] = useLocalStorage<Country | null>('CUENEXT_COUNTRY', null)
+// The country is detected once and kept on the device, so after that it is there from the first paint
+export function useCountryDetection() {
+  const [savedCountry, setSavedCountry] = useLocalStorage<Country | null>('CUENEXT_COUNTRY', null)
 
-  return useQuery({
+  const { data: detectedCountry } = useQuery({
     queryKey: ['country-detection'],
-    queryFn: async (): Promise<Country> => {
-      if (cachedCountry && cachedCountry.name) {
-        onDetected?.(cachedCountry)
-        return cachedCountry
-      }
+    queryFn: async () => {
+      const country = await detectCountry()
+      setSavedCountry(country)
 
-      let countryCode: string | undefined = undefined
-
-      try {
-        countryCode = await detectCountryFromIP()
-      } catch (error) {}
-
-      countryCode = countryCode ?? detectUserCountry()
-
-      const countryName = countryCode ? isoCountry.getName(countryCode.toUpperCase(), 'en') : undefined
-
-      if (!countryName) {
-        const fallbackCountry = {
-          code: 'ES' as isoCountry.Alpha2Code,
-          name: 'Spain',
-        }
-        setCachedCountry(fallbackCountry)
-        return fallbackCountry
-      }
-
-      const country = {
-        code: (countryCode ?? 'ES') as isoCountry.Alpha2Code,
-        name: countryName,
-      }
-
-      setCachedCountry(country)
-      onDetected?.(country)
       return country
     },
-    staleTime: 1000 * 60 * 60 * 24 * 7, // 1 week
-    gcTime: 1000 * 60 * 60 * 24 * 7, // 1 week
-    // It also reports the country to the screen that asked for it, so it has to run for each one
-    // instead of being read from the cache. The country itself is already kept in localStorage.
-    refetchOnMount: 'always',
+    enabled: !savedCountry?.name,
+    staleTime: Infinity,
     persister: undefined,
     retry: false,
   })
+
+  return savedCountry?.name ? savedCountry : detectedCountry
 }

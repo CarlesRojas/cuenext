@@ -4,6 +4,7 @@ import FollowEpisode from '#/component/FollowEpisode'
 import FollowMovie from '#/component/FollowMovie'
 import { PosterCard } from '#/component/PosterCard'
 import { Section } from '#/component/Section'
+import { SignInPrompt } from '#/component/SignInPrompt'
 import { Button } from '#/component/ui/button'
 import useSearchParams from '#/hooks/useSearchParams'
 import { getCategory } from '#/type/category'
@@ -11,9 +12,8 @@ import { getListTitle, SeeAllList } from '#/type/discover'
 import type { TmdbMovie, TmdbTv } from '#/type/tmdb'
 import { TMDB_STALE_TIME, tmdbStale } from '#/lib/tmdbQuery'
 import { UrlParamsSchema } from '#/type/url'
-import { SignInButton, useAuth } from '@clerk/tanstack-react-start'
 import { convexAction } from '@convex-dev/react-query'
-import { faForward, faSignIn } from '@fortawesome/free-solid-svg-icons'
+import { faForward } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
@@ -24,7 +24,6 @@ export const Route = createFileRoute('/discover')({
 })
 
 function RouteComponent() {
-  const { isLoaded, isSignedIn } = useAuth()
   const { media, category: categorySlug } = useSearchParams()
 
   const category = getCategory(categorySlug, media)
@@ -128,20 +127,7 @@ function RouteComponent() {
         <CategorySelector />
       </header>
 
-      {isLoaded && !isSignedIn && (
-        <div className="screen-px mb-8 flex flex-col gap-4">
-          <span className="font-semibold tracking-wide text-neutral-500">
-            Sign in to view upcoming movies and TV episodes
-          </span>
-
-          <SignInButton mode="modal">
-            <Button>
-              <FontAwesomeIcon icon={faSignIn} size="lg" />
-              <span>Sign in</span>
-            </Button>
-          </SignInButton>
-        </div>
-      )}
+      <SignInPrompt />
 
       {media === 'tv' && (
         <>

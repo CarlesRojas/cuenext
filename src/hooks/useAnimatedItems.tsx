@@ -28,12 +28,17 @@ function withLeavingItems(items: Array<ReactElement>, leavingItems: Array<Leavin
   return rendered
 }
 
+// Loading placeholders, marked by their isLoading prop
+const isPlaceholder = (item: ReactElement) => (item.props as { isLoading?: boolean }).isLoading === true
+
 // Wraps each keyed child so a list animates its changes: an item that leaves fades out in
 // place, then the rest glide to their new spots, and an item that arrives fades in.
 // Items are matched by layoutId rather than by parent, so callers can regroup the result
 // (two-row columns, carousel slides) and an item that hops to another parent still glides.
 // Render the result inside a LayoutGroup with its own id, so two lists showing the same
-// title never share a layoutId. `className` styles each item's wrapper.
+// title never share a layoutId. Loading placeholders are replaced on the spot by what they stand
+// for: keeping their slots would make the content start further along and slide back.
+// `className` styles each item's wrapper.
 export function useAnimatedItems(children: ReactNode, className?: string) {
   const items = React.Children.toArray(children).filter(React.isValidElement)
 
@@ -48,8 +53,9 @@ export function useAnimatedItems(children: ReactNode, className?: string) {
     items.some((item, index) => item.key !== previousItems[index].key || item.props !== previousItems[index].props)
 
   if (hasChanged) {
+    const hasLoaded = previousItems.some(isPlaceholder)
     const keys = new Set(items.map(item => item.key))
-    const previousKeys = new Set(previousItems.map(item => item.key))
+    const previousKeys = hasLoaded ? keys : new Set(previousItems.map(item => item.key))
 
     setPreviousItems(items)
     setEnteringKeys(new Set([...keys].filter(key => !previousKeys.has(key))))
@@ -58,7 +64,7 @@ export function useAnimatedItems(children: ReactNode, className?: string) {
     // quick removals keep their order. An item back from an undo stops leaving.
     setLeavingItems(
       withLeavingItems(previousItems, leavingItems).flatMap(({ element }, index) =>
-        keys.has(element.key) ? [] : [{ element, index }],
+        hasLoaded || keys.has(element.key) ? [] : [{ element, index }],
       ),
     )
   }

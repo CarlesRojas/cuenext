@@ -20,7 +20,7 @@ export function Cast({ tmdbId, media }: CastProps) {
     return (
       <Section sectionKey="cast" title="Cast">
         {Array.from({ length: 8 }, (_, index) => (
-          <CastCardSkeleton key={index} />
+          <CastCardSkeleton key={`loading-${index}`} isLoading />
         ))}
       </Section>
     )
@@ -82,7 +82,7 @@ function CastCard({ member }: CastCardProps) {
   )
 }
 
-function CastCardSkeleton() {
+function CastCardSkeleton(_: { isLoading: true }) {
   return (
     <div className="group flex w-32 flex-col gap-2 pt-1">
       <div className="relative h-38 w-32 animate-pulse rounded-full border border-neutral-500/40 bg-neutral-800 shadow-xl" />

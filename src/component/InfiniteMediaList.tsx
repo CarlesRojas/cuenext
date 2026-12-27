@@ -92,7 +92,20 @@ export function InfiniteMediaList<TItem>({
     ? Object.entries(groupedItems).sort(([a], [b]) => getGroupOrder(a) - getGroupOrder(b))
     : null
 
-  if (isLoading) return <div className={cn('flex flex-col gap-4', className)}>{LoadingComponent}</div>
+  // With the line that goes above the items, so they don't start higher than they end up
+  if (isLoading)
+    return (
+      <>
+        {showTotalResults && (
+          <p className="mb-4 w-44 animate-pulse rounded-lg bg-neutral-800 font-semibold tracking-wide">{'\u00A0'}</p>
+        )}
+
+        <div className={cn('flex flex-col gap-4', className)}>
+          {groupBy && <div className="h-5 w-24 animate-pulse rounded-lg bg-neutral-800" />}
+          {LoadingComponent}
+        </div>
+      </>
+    )
 
   if (error) {
     return <p className="pointer-events-none mb-4 font-medium tracking-wider text-red-400">{errorMessage}</p>

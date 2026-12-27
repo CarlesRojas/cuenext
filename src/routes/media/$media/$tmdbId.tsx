@@ -1,10 +1,8 @@
 import BackButton from '#/component/BackButton'
 import { Cast } from '#/component/Cast'
-import { MediaPreview } from '#/component/MediaPreview'
-import { MovieDetails } from '#/component/MovieDetails'
+import { MediaHeader } from '#/component/MediaHeader'
 import { Recommendations } from '#/component/Recommendations'
 import { Reviews } from '#/component/Reviews'
-import { ShowDetails } from '#/component/ShowDetails'
 import { ShowSeasons } from '#/component/ShowSeasons'
 import { Videos } from '#/component/Videos'
 import { WatchProviders } from '#/component/WatchProviders'
@@ -48,7 +46,7 @@ function RouteComponent() {
     const onScroll = () => {
       const scrollY = scrollContainer.scrollTop
 
-      // Same as the padding-top on ShowDetails and MovieDetails components
+      // Same as the padding-top on the MediaHeader component
       let multiplier = 0.28
       if (width >= 1280) multiplier = 0.35
       else if (width >= 1024) multiplier = 0.3
@@ -92,29 +90,45 @@ function RouteComponent() {
         <BackButton />
       </header>
 
-      <div className="mb-16 flex w-full flex-col gap-2">
-        {isLoading && preview && <MediaPreview media={media as MediaType} tmdbId={tmdbIdNumber} {...preview} />}
-        {media === 'movie' && movie.data && <MovieDetails movie={movie.data} />}
-        {media === 'tv' && show.data && <ShowDetails show={show.data} />}
-
-        {media === 'tv' && show.data && <ShowSeasons show={show.data} />}
-
-        <WatchProviders
-          tmdbId={tmdbIdNumber}
+      <div key={`${media}-${tmdbId}`} className="mb-16 flex w-full flex-col gap-2">
+        <MediaHeader
           media={media as MediaType}
-          releaseDate={media === 'movie' ? movie.data?.release_date : show.data?.first_air_date}
+          tmdbId={tmdbIdNumber}
+          preview={preview}
+          movie={movie.data}
+          show={show.data}
+          isLoading={isLoading}
         />
 
-        <Cast tmdbId={tmdbIdNumber} media={media as MediaType} />
-        <Videos tmdbId={tmdbIdNumber} media={media as MediaType} />
-        <Reviews
-          tmdbId={tmdbIdNumber}
-          media={media as MediaType}
-          title={displayName ?? ''}
-          poster={media === 'movie' ? movie.data?.poster_path : show.data?.poster_path}
-          backdrop={media === 'movie' ? movie.data?.backdrop_path : show.data?.backdrop_path}
-        />
-        <Recommendations tmdbId={tmdbIdNumber} media={media as MediaType} />
+        {media === 'tv' && (isLoading || show.data) && <ShowSeasons showId={tmdbIdNumber} show={show.data} />}
+
+        {/* Nothing is drawn below something that can still change its height, so no section moves once
+            it is on screen. What waits here would be past the bottom of it anyway. */}
+        {(media === 'movie' || !isLoading) && (
+          <>
+            <WatchProviders
+              tmdbId={tmdbIdNumber}
+              media={media as MediaType}
+              releaseDate={media === 'movie' ? movie.data?.release_date : show.data?.first_air_date}
+            />
+
+            <Cast tmdbId={tmdbIdNumber} media={media as MediaType} />
+          </>
+        )}
+
+        {!isLoading && (
+          <>
+            <Videos tmdbId={tmdbIdNumber} media={media as MediaType} />
+            <Reviews
+              tmdbId={tmdbIdNumber}
+              media={media as MediaType}
+              title={displayName ?? ''}
+              poster={media === 'movie' ? movie.data?.poster_path : show.data?.poster_path}
+              backdrop={media === 'movie' ? movie.data?.backdrop_path : show.data?.backdrop_path}
+            />
+            <Recommendations tmdbId={tmdbIdNumber} media={media as MediaType} />
+          </>
+        )}
       </div>
     </div>
   )

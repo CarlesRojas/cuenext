@@ -1,14 +1,12 @@
 import { api } from '#/../convex/_generated/api'
 import { InfiniteMediaList } from '#/component/InfiniteMediaList'
 import RowCard from '#/component/RowCard'
-import { Button } from '#/component/ui/button'
+import { SignInPrompt } from '#/component/SignInPrompt'
 import UpcomingEpisode from '#/component/UpcomingEpisode'
 import UpcomingMovie from '#/component/UpcomingMovie'
 import useSearchParams from '#/hooks/useSearchParams'
 import { UrlParamsSchema } from '#/type/url'
-import { SignInButton, useAuth } from '@clerk/tanstack-react-start'
-import { faSignIn } from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { useAuth } from '@clerk/tanstack-react-start'
 import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/upcoming')({
@@ -18,7 +16,7 @@ export const Route = createFileRoute('/upcoming')({
 
 function UpcomingPage() {
   const { media } = useSearchParams()
-  const { isLoaded, isSignedIn } = useAuth()
+  const { isSignedIn } = useAuth()
 
   return (
     <div className="screen-py flex w-full flex-col gap-2">
@@ -26,20 +24,7 @@ function UpcomingPage() {
         <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">Upcoming</h1>
       </header>
 
-      {isLoaded && !isSignedIn && (
-        <div className="screen-px mb-8 flex flex-col gap-4">
-          <span className="font-semibold tracking-wide text-neutral-500">
-            Sign in to view upcoming movies and TV episodes
-          </span>
-
-          <SignInButton mode="modal">
-            <Button>
-              <FontAwesomeIcon icon={faSignIn} size="lg" />
-              <span>Sign in</span>
-            </Button>
-          </SignInButton>
-        </div>
-      )}
+      <SignInPrompt />
 
       <div className="screen-px">
         {isSignedIn && (

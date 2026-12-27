@@ -17,5 +17,12 @@ export function CombinedRating({ type, tmdbId, tmdbAverage, tmdbCount, className
 
   const { voteAverage, voteCount } = combineRatings(tmdbAverage, tmdbCount, ratingSum, ratingCount)
 
-  return <StarRating voteAverage={Math.round(voteAverage * 10) / 10} voteCount={voteCount} className={className} />
+  return (
+    <StarRating
+      voteAverage={Math.round(voteAverage * 10) / 10}
+      voteCount={voteCount}
+      className={className}
+      stackVotes
+    />
+  )
 }

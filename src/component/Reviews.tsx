@@ -4,7 +4,7 @@ import { ReviewDialog } from '#/component/ReviewDialog'
 import { UserReviewCard } from '#/component/UserReviewCard'
 import { Button } from '#/component/ui/button'
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '#/component/ui/carousel'
-import { movieExtrasQuery, showExtrasQuery } from '#/hooks/useMediaExtras'
+import { useMediaExtras } from '#/hooks/useMediaExtras'
 import { useAnimatedItems } from '#/hooks/useAnimatedItems'
 import { useReviewActions, useTitleReviews } from '#/hooks/useTitleReviews'
 import { useWindowSize } from '#/hooks/useWindowSize'
@@ -14,7 +14,7 @@ import type { MediaType } from '#/type/media'
 import type { TmdbReviewsResponse } from '#/type/tmdb'
 import { faChevronDown, faPen } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAction } from 'convex/react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useState } from 'react'
@@ -35,34 +35,29 @@ export function Reviews({ tmdbId, media, title, poster, backdrop }: ReviewsProps
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false)
 
   const getReviews = useAction(media === 'movie' ? api.tmdb.getMovieReviews : api.tmdb.getTvReviews)
-  const queryClient = useQueryClient()
 
   // Reviews written on CueNext are ours: they live in our own tables, carry their upvotes,
   // and are listed ahead of the imported TMDB ones.
   const { reviews: userReviews, myReview } = useTitleReviews(media, tmdbId)
   const { isSignedIn, requireSignIn } = useReviewActions()
 
+  // The first page ships with the bundled detail query the rest of the page already fetches, so
+  // only later pages need their own action call.
+  const { movie, show } = useMediaExtras(media, tmdbId)
+  const { data: extras, dataUpdatedAt } = media === 'movie' ? movie : show
+
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, error } = useInfiniteQuery({
     queryKey: ['reviews', media, tmdbId],
-    queryFn: async ({ pageParam = 1 }): Promise<TmdbReviewsResponse> => {
-      // The first page ships with the bundled detail query the rest of the page already
-      // fetches, so only later pages need their own action call.
-      if (pageParam === 1) {
-        const extras =
-          media === 'movie'
-            ? await queryClient.ensureQueryData(movieExtrasQuery(tmdbId))
-            : await queryClient.ensureQueryData(showExtrasQuery(tmdbId))
-        if (extras.reviews) return extras.reviews
-      }
-      return await getReviews({ tmdbId, page: pageParam })
-    },
+    queryFn: async ({ pageParam }): Promise<TmdbReviewsResponse> => await getReviews({ tmdbId, page: pageParam }),
+    initialData: extras?.reviews && { pages: [extras.reviews], pageParams: [1] },
+    initialDataUpdatedAt: dataUpdatedAt,
     initialPageParam: 1,
     getNextPageParam: lastPage => {
       if (lastPage.page < lastPage.total_pages) return lastPage.page + 1
       return undefined
     },
     ...tmdbStale(),
-    enabled: !!tmdbId,
+    enabled: !!extras,
   })
 
   const { ref } = useIntersectionObserver({

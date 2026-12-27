@@ -1,5 +1,5 @@
 import { ProgressiveImage } from '#/component/ProgressiveImage'
-import ShowEpisode from '#/component/ShowEpisode'
+import ShowEpisode, { ShowEpisodeSkeleton } from '#/component/ShowEpisode'
 import { Button } from '#/component/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '#/component/ui/dialog'
 import { useWatchEpisodes } from '#/hooks/useWatchEpisodes'
@@ -16,7 +16,9 @@ interface Episode {
 
 interface Props {
   showId: number
+  // Without its episodes until they arrive
   season: TmdbSeason
+  episodeCount: number
   isSpecials?: boolean
   continuousEpisodeNumbers: boolean
   showName: string
@@ -36,6 +38,7 @@ export const airedEpisodes = (episode: TmdbEpisode) => {
 export function ShowSeason({
   showId,
   season,
+  episodeCount,
   continuousEpisodeNumbers,
   showName,
   showPoster,
@@ -70,8 +73,6 @@ export function ShowSeason({
     : undefined
 
   const [isCollapsed, setIsCollapsed] = useState(true)
-
-  if (!season.episodes || season.episodes.length === 0) return null
 
   const toggleEpisodesWatched = async (includePrevious = false) => {
     if (!season.episodes) return
@@ -230,6 +231,8 @@ export function ShowSeason({
             className="relative overflow-hidden"
           >
             <ul className="mt-4 flex w-full flex-col gap-2 p-2">
+              {!episodes && Array.from({ length: episodeCount }, (_, index) => <ShowEpisodeSkeleton key={index} />)}
+
               {episodes?.map((episode, index) => (
                 <ShowEpisode
                   key={episode.id}
