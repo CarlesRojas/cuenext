@@ -46,6 +46,7 @@ export function ProfileReviewCard({
       <Link
         to="/media/$media/$tmdbId"
         params={{ tmdbId: tmdbId.toString(), media: type }}
+        state={{ mediaPreview: { title, poster, backdrop } }}
         search={searchParams}
         className="duration-slow aspect-2/3 h-fit w-20 min-w-20 overflow-hidden rounded-[14px] border border-neutral-500/40 bg-neutral-900 transition-transform hover:scale-[1.05] focus-visible:scale-[1.05]"
       >
