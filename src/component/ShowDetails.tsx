@@ -1,14 +1,17 @@
 import { CombinedRating } from '#/component/CombinedRating'
+import { PosterPickerDialog } from '#/component/PosterPickerDialog'
 import { ProgressiveImage } from '#/component/ProgressiveImage'
 import { RateButton } from '#/component/RateButton'
 import { Button } from '#/component/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '#/component/ui/dropdown-menu'
 import { ShowMore } from '#/component/ui/show-more'
+import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { useFollowEpisode } from '#/hooks/useFollowEpisode'
 import { useStopEpisode } from '#/hooks/useStopEpisode'
 import { cn } from '#/lib/cn'
 import type { TmdbTv } from '#/type/tmdb'
-import { faBookmark, faEllipsis, faPlay, faStop } from '@fortawesome/free-solid-svg-icons'
+import { useClerk } from '@clerk/tanstack-react-start'
+import { faBookmark, faEllipsis, faImage, faPlay, faStop } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useState } from 'react'
 
@@ -37,6 +40,15 @@ export function ShowDetails({ show }: ShowDetailsProps) {
   const numberOfSeasons = seasons?.length || number_of_seasons || null
   const seasonsText = numberOfSeasons ? `${numberOfSeasons} Season${numberOfSeasons > 1 ? 's' : ''}` : null
 
+  const clerk = useClerk()
+  const customPoster = useCustomPoster('tv', id)
+  const [isPosterPickerOpen, setIsPosterPickerOpen] = useState(false)
+
+  const onChangePoster = () => {
+    if (clerk.isSignedIn) setIsPosterPickerOpen(true)
+    else clerk.openSignIn({ forceRedirectUrl: window.location.href })
+  }
+
   const [hasImage, setHasImage] = useState(true)
 
   const formattedReleaseDate = first_air_date
@@ -54,7 +66,7 @@ export function ShowDetails({ show }: ShowDetailsProps) {
           style={{ maskImage: 'linear-gradient(to bottom, black 30%, transparent)' }}
         >
           <ProgressiveImage
-            paths={[backdrop_path, poster_path]}
+            paths={[backdrop_path, customPoster, poster_path]}
             onNoImage={() => setHasImage(false)}
             className="h-full max-h-full w-full max-w-full object-cover object-center"
             alt={name}
@@ -91,34 +103,50 @@ export function ShowDetails({ show }: ShowDetailsProps) {
 
           <div className="flex w-fit flex-row-reverse flex-wrap gap-2">
             <DropdownMenu>
-              {isFollowed && (
-                <DropdownMenuTrigger asChild>
-                  <Button size="icon" variant="secondary">
-                    <FontAwesomeIcon icon={faEllipsis} className="size-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-              )}
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="secondary">
+                  <FontAwesomeIcon icon={faEllipsis} className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
 
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => toggleFollow(id, name)}
-                  disabled={isFollowedLoading}
-                >
-                  <FontAwesomeIcon icon={faBookmark} className="size-4" />
-                  <span>{'Untrack'}</span>
+                <DropdownMenuItem onClick={onChangePoster}>
+                  <FontAwesomeIcon icon={faImage} className="size-4" />
+                  <span>{'Change Poster'}</span>
                 </DropdownMenuItem>
 
-                <DropdownMenuItem
-                  onClick={() => toggleStopped(id, name)}
-                  disabled={isStoppedLoading}
-                  variant={isStopped ? 'default' : 'destructive'}
-                >
-                  <FontAwesomeIcon icon={isStopped ? faPlay : faStop} className="size-5" />
-                  <span>{isStopped ? 'Resume Watching' : 'Stop Watching'}</span>
-                </DropdownMenuItem>
+                {isFollowed && (
+                  <>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => toggleFollow(id, name)}
+                      disabled={isFollowedLoading}
+                    >
+                      <FontAwesomeIcon icon={faBookmark} className="size-4" />
+                      <span>{'Untrack'}</span>
+                    </DropdownMenuItem>
+
+                    <DropdownMenuItem
+                      onClick={() => toggleStopped(id, name)}
+                      disabled={isStoppedLoading}
+                      variant={isStopped ? 'default' : 'destructive'}
+                    >
+                      <FontAwesomeIcon icon={isStopped ? faPlay : faStop} className="size-5" />
+                      <span>{isStopped ? 'Resume Watching' : 'Stop Watching'}</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            <PosterPickerDialog
+              type="tv"
+              tmdbId={id}
+              title={name}
+              defaultPoster={poster_path}
+              open={isPosterPickerOpen}
+              onOpenChange={setIsPosterPickerOpen}
+            />
 
             {!isFollowed && (
               <Button variant="default" onClick={() => toggleFollow(id, name)} disabled={isFollowedLoading}>

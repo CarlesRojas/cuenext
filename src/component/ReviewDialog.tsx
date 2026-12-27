@@ -3,6 +3,7 @@ import { RatingInput } from '#/component/RatingInput'
 import { Button } from '#/component/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '#/component/ui/dialog'
 import { Textarea } from '#/component/ui/textarea'
+import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { MAX_REVIEW_LENGTH, useReviewActions, useTitleReviews } from '#/hooks/useTitleReviews'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
@@ -26,6 +27,7 @@ interface ReviewDialogProps {
 // write without rating, or do both. None of it is sent to TMDB.
 export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOpenChange }: ReviewDialogProps) {
   const { myReview } = useTitleReviews(type, tmdbId, open)
+  const customPoster = useCustomPoster(type, tmdbId)
   const { saveReview, deleteReview } = useReviewActions()
 
   const [rating, setRating] = useState<number | null>(null)
@@ -80,7 +82,7 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
         <DialogHeader className="flex-row items-start gap-4">
           <div className="aspect-2/3 w-20 min-w-20 overflow-hidden rounded-xl border border-neutral-500/40 bg-neutral-900 sm:w-24 sm:min-w-24">
             <ProgressiveImage
-              paths={[poster, backdrop]}
+              paths={[customPoster, poster, backdrop]}
               alt={title}
               className="size-full object-cover object-center"
               minSize="w185"

@@ -1,5 +1,6 @@
 import { ProgressiveImage } from '#/component/ProgressiveImage'
 import { Button } from '#/component/ui/button'
+import { useCustomPoster } from '#/hooks/useCustomPoster'
 import useSearchParams from '#/hooks/useSearchParams'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
@@ -48,6 +49,10 @@ type Props = LoadingProps | LoadedProps
 
 export default function RowCard(props: Props) {
   const searchParams = useSearchParams()
+  const customPoster = useCustomPoster(
+    props.isLoading ? undefined : props.media,
+    props.isLoading ? undefined : props.id,
+  )
 
   if (props.isLoading) {
     return (
@@ -90,8 +95,8 @@ export default function RowCard(props: Props) {
     progressPercentage,
   } = props
 
-  const posterPaths = [posterPath]
-  const backdropPaths = [backdropPath, posterPath]
+  const posterPaths = [customPoster, posterPath]
+  const backdropPaths = [backdropPath, customPoster, posterPath]
 
   const [hasPosterImage, setHasPosterImage] = useState(true)
   const [hasBackdropImage, setHasBackdropImage] = useState(true)
@@ -112,7 +117,7 @@ export default function RowCard(props: Props) {
         className="duration-slow relative grid h-full w-full grid-cols-[auto_1fr] grid-rows-1 gap-2 overflow-hidden rounded-[22px] border border-neutral-500/40 bg-neutral-800 shadow-xl transition-transform hover:scale-[1.05] focus-visible:scale-[1.05] disabled:pointer-events-none"
         disabled={isFollowLoading}
       >
-        {hasPosterImage ? (
+        {hasPosterImage || customPoster ? (
           <div className="relative aspect-2/3 h-full rounded-[22px] bg-neutral-900 lg:hidden">
             <ProgressiveImage
               paths={posterPaths}
@@ -143,7 +148,7 @@ export default function RowCard(props: Props) {
           </div>
         )}
 
-        {hasBackdropImage ? (
+        {hasBackdropImage || customPoster ? (
           <div className="relative hidden aspect-video h-full rounded-[22px] bg-neutral-900 lg:block">
             <ProgressiveImage
               paths={backdropPaths}

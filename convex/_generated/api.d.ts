@@ -9,6 +9,7 @@
  */
 
 import type * as crons from "../crons.js";
+import type * as customPoster from "../customPoster.js";
 import type * as episodeInfo from "../episodeInfo.js";
 import type * as http from "../http.js";
 import type * as lib_nextEpisodeCompute from "../lib/nextEpisodeCompute.js";
@@ -41,6 +42,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   crons: typeof crons;
+  customPoster: typeof customPoster;
   episodeInfo: typeof episodeInfo;
   http: typeof http;
   "lib/nextEpisodeCompute": typeof lib_nextEpisodeCompute;

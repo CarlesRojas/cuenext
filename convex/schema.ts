@@ -15,6 +15,14 @@ export default defineSchema({
     .index('by_user_type', ['userId', 'type'])
     .index('by_user_type_tmdbId', ['userId', 'type', 'tmdbId']),
 
+  // The poster a user picked for a title instead of TMDB's default, tracked or not.
+  customPoster: defineTable({
+    userId: v.string(),
+    type: v.union(v.literal('movie'), v.literal('tv')),
+    tmdbId: v.number(),
+    poster: v.string(),
+  }).index('by_user_type_tmdbId', ['userId', 'type', 'tmdbId']),
+
   stopped: defineTable({
     userId: v.string(),
     tmdbId: v.number(),

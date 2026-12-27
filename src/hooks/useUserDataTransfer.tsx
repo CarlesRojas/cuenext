@@ -108,6 +108,7 @@ export function useUserDataTransfer() {
           watchedAt,
         })),
         reviews: snapshot.reviews,
+        customPosters: snapshot.customPosters,
       }
 
       const username = user?.username || user?.fullName || user?.primaryEmailAddress?.emailAddress.split('@')[0]
@@ -137,6 +138,7 @@ export function useUserDataTransfer() {
     pushChunks(data.watchedMovies, watchedMovies => ({ watchedMovies }))
     pushChunks(data.watchedEpisodes, watchedEpisodes => ({ watchedEpisodes }))
     pushChunks(data.reviews, reviews => ({ reviews }))
+    pushChunks(data.customPosters, customPosters => ({ customPosters }))
 
     if (chunks.length === 0) {
       showErrorToast('This file contains no data to import.')

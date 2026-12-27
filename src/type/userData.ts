@@ -53,6 +53,16 @@ export const UserDataExportSchema = z.object({
       }),
     )
     .default([]),
+  // Posters picked over the default one. Also newer than the first exports.
+  customPosters: z
+    .array(
+      z.object({
+        type: z.enum(['movie', 'tv']),
+        tmdbId: z.number(),
+        poster: z.string(),
+      }),
+    )
+    .default([]),
 })
 
 export type UserDataExport = z.infer<typeof UserDataExportSchema>
