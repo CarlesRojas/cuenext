@@ -3,22 +3,13 @@ import type { MovieSectionItem, TvSectionItem } from '../src/type/section'
 import type { QueryCtx } from './_generated/server'
 import { query } from './_generated/server'
 import { isShowFinished } from './lib/nextEpisodeCompute'
+import { loadUserMovies, loadUserShows } from './lib/userShows'
 import { requireUser } from './requireUser'
 
 // Plain helpers shared by the full-sections queries, the paginated ones and the widget
 // endpoint, so none of them pays a nested runQuery (which bills as a second function call).
 export async function buildTvSections(context: QueryCtx, userId: string) {
-  const tvFollows = await context.db
-    .query('follow')
-    .withIndex('by_user_type', q => q.eq('userId', userId).eq('type', 'tv'))
-    .collect()
-
-  const stoppedShows = await context.db
-    .query('stopped')
-    .withIndex('by_user', q => q.eq('userId', userId))
-    .collect()
-
-  const stoppedShowIds = new Set(stoppedShows.map(s => s.tmdbId))
+  const { follows, stoppedShowIds, nextEpisodeByShow } = await loadUserShows(context, userId)
 
   const watchNext: TvSectionItem[] = []
   const haventStarted: TvSectionItem[] = []
@@ -26,12 +17,8 @@ export async function buildTvSections(context: QueryCtx, userId: string) {
   const finished: TvSectionItem[] = []
   const waitingForEpisodes: TvSectionItem[] = []
 
-  for (const follow of tvFollows) {
-    const nextEp = await context.db
-      .query('nextEpisode')
-      .withIndex('by_user_show', q => q.eq('userId', userId).eq('showTmdbId', follow.tmdbId))
-      .unique()
-
+  for (const follow of follows) {
+    const nextEp = nextEpisodeByShow.get(follow.tmdbId)
     if (!nextEp) continue
 
     const isStopped = stoppedShowIds.has(follow.tmdbId)
@@ -71,26 +58,16 @@ export async function buildTvSections(context: QueryCtx, userId: string) {
 }
 
 export async function buildMovieSections(context: QueryCtx, userId: string) {
-  const movieFollows = await context.db
-    .query('follow')
-    .withIndex('by_user_type', q => q.eq('userId', userId).eq('type', 'movie'))
-    .collect()
-
-  const movies = await context.db
-    .query('movie')
-    .withIndex('by_user_tmdbId', q => q.eq('userId', userId))
-    .collect()
-
-  const watchedMap = new Map(movies.map(m => [m.tmdbId, m.watchedAt]))
+  const { follows, watchedAtByMovie } = await loadUserMovies(context, userId)
 
   const watchNext: MovieSectionItem[] = []
   const unreleased: MovieSectionItem[] = []
   const finished: MovieSectionItem[] = []
 
-  for (const follow of movieFollows) {
+  for (const follow of follows) {
     const item: MovieSectionItem = {
       tmdbId: follow.tmdbId,
-      watchedAt: watchedMap.get(follow.tmdbId) || null,
+      watchedAt: watchedAtByMovie.get(follow.tmdbId) || null,
       followedAt: follow.followedAt,
       name: follow.name,
       poster: follow.poster,

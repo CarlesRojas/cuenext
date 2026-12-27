@@ -1,22 +1,12 @@
 import type { QueryCtx } from './_generated/server'
 import { query } from './_generated/server'
+import { loadUserMovies, loadUserShows } from './lib/userShows'
 import { requireUser } from './requireUser'
 
 // Plain helpers shared with the widget payload (convex/widget.ts), so the widget's
 // Upcoming list can't drift from the page's.
 export async function buildUpcomingTv(context: QueryCtx, userId: string) {
-  const tvFollows = await context.db
-    .query('follow')
-    .withIndex('by_user_type', q => q.eq('userId', userId).eq('type', 'tv'))
-    .collect()
-
-  const stoppedShows = await context.db
-    .query('stopped')
-    .withIndex('by_user', q => q.eq('userId', userId))
-    .collect()
-
-  const stoppedShowIds = new Set(stoppedShows.map(s => s.tmdbId))
-  const nonStoppedTvFollows = tvFollows.filter(follow => !stoppedShowIds.has(follow.tmdbId))
+  const { follows, stoppedShowIds, nextEpisodeByShow } = await loadUserShows(context, userId)
 
   const tvUpcoming: Array<{
     tmdbId: number
@@ -26,12 +16,10 @@ export async function buildUpcomingTv(context: QueryCtx, userId: string) {
     type: 'tv'
   }> = []
 
-  for (const follow of nonStoppedTvFollows) {
-    const nextEp = await context.db
-      .query('nextEpisode')
-      .withIndex('by_user_show', q => q.eq('userId', userId).eq('showTmdbId', follow.tmdbId))
-      .unique()
+  for (const follow of follows) {
+    if (stoppedShowIds.has(follow.tmdbId)) continue
 
+    const nextEp = nextEpisodeByShow.get(follow.tmdbId)
     if (!nextEp) continue
 
     const isFinished =
@@ -60,17 +48,7 @@ export const getUpcomingTvWatchlist = query({
 })
 
 export async function buildUpcomingMovies(context: QueryCtx, userId: string) {
-  const movieFollows = await context.db
-    .query('follow')
-    .withIndex('by_user_type', q => q.eq('userId', userId).eq('type', 'movie'))
-    .collect()
-
-  const watchedMovies = await context.db
-    .query('movie')
-    .withIndex('by_user_tmdbId', q => q.eq('userId', userId))
-    .collect()
-
-  const watchedMovieIds = new Set(watchedMovies.map(m => m.tmdbId))
+  const { follows, watchedAtByMovie } = await loadUserMovies(context, userId)
 
   const movieUpcoming: Array<{
     tmdbId: number
@@ -80,8 +58,8 @@ export async function buildUpcomingMovies(context: QueryCtx, userId: string) {
     type: 'movie'
   }> = []
 
-  for (const follow of movieFollows) {
-    if (watchedMovieIds.has(follow.tmdbId)) continue
+  for (const follow of follows) {
+    if (watchedAtByMovie.has(follow.tmdbId)) continue
 
     movieUpcoming.push({
       tmdbId: follow.tmdbId,

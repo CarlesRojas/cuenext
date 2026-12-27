@@ -18,6 +18,7 @@ import type * as lib_selectPosters from "../lib/selectPosters.js";
 import type * as lib_statsDelta from "../lib/statsDelta.js";
 import type * as lib_tmdbClient from "../lib/tmdbClient.js";
 import type * as lib_undo from "../lib/undo.js";
+import type * as lib_userShows from "../lib/userShows.js";
 import type * as lib_watchWrite from "../lib/watchWrite.js";
 import type * as library from "../library.js";
 import type * as media from "../media.js";
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   "lib/statsDelta": typeof lib_statsDelta;
   "lib/tmdbClient": typeof lib_tmdbClient;
   "lib/undo": typeof lib_undo;
+  "lib/userShows": typeof lib_userShows;
   "lib/watchWrite": typeof lib_watchWrite;
   library: typeof library;
   media: typeof media;
