@@ -1,4 +1,5 @@
 import { api } from '#/../convex/_generated/api'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
 import type { MediaType } from '#/type/media'
 import { useClerk, useUser } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
@@ -58,6 +59,7 @@ export function reviewErrorMessage(error: unknown) {
 // through the same sign-in prompt first and reports failures as a toast.
 export function useReviewActions() {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
   const { user } = useUser()
 
   const saveReviewMutation = useDbMutation(api.reviews.saveReview)
@@ -65,7 +67,7 @@ export function useReviewActions() {
   const toggleUpvoteMutation = useDbMutation(api.reviews.toggleUpvote)
 
   const requireSignIn = () => {
-    if (clerk.isSignedIn) return true
+    if (isSignedIn) return true
 
     clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
@@ -83,7 +85,7 @@ export function useReviewActions() {
   }
 
   return {
-    isSignedIn: !!clerk.isSignedIn,
+    isSignedIn,
     requireSignIn,
 
     // Clerk only forwards the name and picture claims when the Convex JWT template asks

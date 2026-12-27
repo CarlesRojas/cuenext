@@ -6,7 +6,7 @@ import { Button } from '#/component/ui/button'
 import useSearchParams from '#/hooks/useSearchParams'
 import { cn } from '#/lib/cn'
 import { UrlParamsSchema } from '#/type/url'
-import { SignInButton, useUser } from '@clerk/tanstack-react-start'
+import { SignInButton, useAuth, useUser } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
 import { faSignIn, faSpinner, faTableCellsLarge } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -122,13 +122,14 @@ export const Route = createFileRoute('/profile')({
 
 function ProfilePage() {
   const { media } = useSearchParams()
-  const { isLoaded, isSignedIn, user } = useUser()
+  const { isLoaded, isSignedIn } = useAuth()
+  const { user } = useUser()
 
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
 
   const { data: stats } = useQuery({
     ...convexQuery(api.stats.getStats),
-    enabled: !!user,
+    enabled: !!isSignedIn,
   })
 
   const recomputeStats = useAction(api.stats.recomputeStats)
@@ -226,13 +227,13 @@ function ProfilePage() {
           <p className="mt-2 text-neutral-400">
             {user
               ? `Signed in as ${user.fullName || user.username || user.primaryEmailAddress?.emailAddress}`
-              : isLoaded
+              : isLoaded && !isSignedIn
                 ? 'Sign in to view your stats'
                 : '\u00A0'}
           </p>
         </div>
 
-        {isLoaded && !user && (
+        {isLoaded && !isSignedIn && (
           <SignInButton mode="modal">
             <Button>
               <FontAwesomeIcon icon={faSignIn} size="lg" />
@@ -244,7 +245,7 @@ function ProfilePage() {
 
       <section className="screen-px">
         <div className="grid w-full max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 xl:grid-cols-6">
-          {user && media === 'tv' && (
+          {isSignedIn && media === 'tv' && (
             <>
               <StatCard
                 colorClassName="text-sky-500"
@@ -297,7 +298,7 @@ function ProfilePage() {
             </>
           )}
 
-          {user && media === 'movie' && (
+          {isSignedIn && media === 'movie' && (
             <>
               <StatCard
                 colorClassName="text-sky-500"
@@ -352,7 +353,7 @@ function ProfilePage() {
             </>
           )}
 
-          {!user && (
+          {!isSignedIn && (
             <>
               <StatCard colorClassName="text-sky-500" value="-" name={media === 'tv' ? 'Show Time' : 'Movie Time'} />
               <StatCard

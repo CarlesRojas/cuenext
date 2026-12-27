@@ -2,10 +2,10 @@ import { TMDB_STALE_TIME, tmdbStale } from '#/lib/tmdbQuery'
 import { api } from '#/../convex/_generated/api'
 import ShowEpisode from '#/component/ShowEpisode'
 import { ShowSeason } from '#/component/ShowSeason'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
 import useShowInfo from '#/hooks/useShowInfo'
 import { cn } from '#/lib/cn'
 import type { TmdbTv } from '#/type/tmdb'
-import { useClerk } from '@clerk/tanstack-react-start'
 import { convexAction, convexQuery } from '@convex-dev/react-query'
 import { useQueries, useQuery } from '@tanstack/react-query'
 
@@ -14,7 +14,7 @@ interface Props {
 }
 
 export function ShowSeasons({ show }: Props) {
-  const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
   const seasonQueries = useQueries({
     queries: (show.seasons || []).map(season => ({
@@ -29,7 +29,7 @@ export function ShowSeasons({ show }: Props) {
 
   const watchedEpisodes = useQuery({
     ...convexQuery(api.watch.getWatchedEpisodesForShow, { showTmdbId: show.id }),
-    enabled: clerk.isSignedIn,
+    enabled: isSignedIn,
   })
 
   const showInfo = useShowInfo({ showId: show.id })

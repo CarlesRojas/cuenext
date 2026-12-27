@@ -33,7 +33,7 @@ export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
 
-    context: { queryClient, convexClient, convexQueryClient, urlParams: {} },
+    context: { queryClient, convexClient, convexQueryClient },
 
     defaultPreload: 'intent',
     scrollRestoration: true,

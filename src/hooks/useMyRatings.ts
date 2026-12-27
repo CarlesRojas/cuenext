@@ -1,6 +1,6 @@
 import { api } from '#/../convex/_generated/api'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
 import type { MediaType } from '#/type/media'
-import { useClerk } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
 import { useQuery } from '@tanstack/react-query'
 
@@ -8,9 +8,9 @@ import { useQuery } from '@tanstack/react-query'
 // of covers, so they all read their rating from this one shared subscription rather than
 // each opening its own.
 export function useMyRatings() {
-  const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
-  const { data } = useQuery({ ...convexQuery(api.reviews.getMyRatings, {}), enabled: !!clerk.isSignedIn })
+  const { data } = useQuery({ ...convexQuery(api.reviews.getMyRatings, {}), enabled: isSignedIn })
 
   const ratings = new Map<string, number>()
   for (const rating of data ?? []) ratings.set(`${rating.type}-${rating.tmdbId}`, rating.rating)
