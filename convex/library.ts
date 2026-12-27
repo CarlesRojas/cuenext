@@ -34,6 +34,16 @@ export const follow = mutation({
       followedAt,
       releaseDate: args.releaseDate,
     })
+
+    if (args.type !== 'tv') return
+
+    // Tracking a show again starts it afresh, not in the stopped list it was in before.
+    const stopped = await context.db
+      .query('stopped')
+      .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.tmdbId))
+      .unique()
+
+    if (stopped) await context.db.delete(stopped._id)
   },
 })
 

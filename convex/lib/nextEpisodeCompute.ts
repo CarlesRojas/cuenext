@@ -50,6 +50,11 @@ export function computeNextEpisode(
   }
 }
 
+// Every episode watched and no more coming.
+export function isShowFinished(show: { seasonNumber: number; episodeNumber: number; status: string }) {
+  return show.seasonNumber === -1 && show.episodeNumber === -1 && ['ended', 'canceled'].includes(show.status)
+}
+
 export function isSeasonDataFresh(seasonDataUpdatedAt: number | null | undefined, now: number) {
   return !!seasonDataUpdatedAt && seasonDataUpdatedAt >= now - ONE_WEEK_MS
 }
