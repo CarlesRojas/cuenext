@@ -7,7 +7,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ShowMore } from '#/component/ui/show-more'
 import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { useFollowEpisode } from '#/hooks/useFollowEpisode'
-import { useStopEpisode } from '#/hooks/useStopEpisode'
 import { cn } from '#/lib/cn'
 import type { TmdbTv } from '#/type/tmdb'
 import { useClerk } from '@clerk/tanstack-react-start'
@@ -33,8 +32,7 @@ export function ShowDetails({ show }: ShowDetailsProps) {
     genres,
   } = show
 
-  const { isFollowed, isFollowedLoading, toggleFollow } = useFollowEpisode(show)
-  const { isStopped, isStoppedLoading, toggleStopped } = useStopEpisode(show)
+  const { isFollowed, isStopped, isFinished, isFollowedLoading, toggleFollow } = useFollowEpisode(show)
 
   const seasons = seasonsWithSpecials?.filter(season => season.season_number !== 0)
   const numberOfSeasons = seasons?.length || number_of_seasons || null
@@ -115,26 +113,15 @@ export function ShowDetails({ show }: ShowDetailsProps) {
                   <span>{'Change Poster'}</span>
                 </DropdownMenuItem>
 
-                {isFollowed && (
-                  <>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => toggleFollow(id, name)}
-                      disabled={isFollowedLoading}
-                    >
-                      <FontAwesomeIcon icon={faBookmark} className="size-4" />
-                      <span>{'Untrack'}</span>
-                    </DropdownMenuItem>
-
-                    <DropdownMenuItem
-                      onClick={() => toggleStopped(id, name)}
-                      disabled={isStoppedLoading}
-                      variant={isStopped ? 'default' : 'destructive'}
-                    >
-                      <FontAwesomeIcon icon={isStopped ? faPlay : faStop} className="size-5" />
-                      <span>{isStopped ? 'Resume Watching' : 'Stop Watching'}</span>
-                    </DropdownMenuItem>
-                  </>
+                {isFollowed && !isFinished && (
+                  <DropdownMenuItem
+                    variant={isStopped ? 'default' : 'destructive'}
+                    onClick={() => toggleFollow(id, name)}
+                    disabled={isFollowedLoading}
+                  >
+                    <FontAwesomeIcon icon={isStopped ? faPlay : faStop} className="size-5" />
+                    <span>{isStopped ? 'Resume Watching' : 'Stop Watching'}</span>
+                  </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>

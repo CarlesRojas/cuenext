@@ -38,6 +38,7 @@ interface LoadedProps extends CommonProps {
 
   showFollow?: boolean
   followButtonText?: string
+  followButtonTitle?: string
   isFollowed?: boolean
   onToggleFollow?: () => void
   isFollowLoading?: boolean
@@ -87,6 +88,7 @@ export default function RowCard(props: Props) {
     isWatchLoading = false,
 
     followButtonText,
+    followButtonTitle,
     showFollow = false,
     isFollowed = false,
     onToggleFollow,
@@ -249,7 +251,7 @@ export default function RowCard(props: Props) {
             onToggleFollow()
           }}
           data-checked={!isFollowLoading && isFollowed}
-          title={isFollowed ? 'Untrack' : 'Track'}
+          title={followButtonTitle ?? (isFollowed ? 'Untrack' : 'Track')}
           disabled={isFollowLoading}
         >
           {followButtonText && <span className="text-sm">{followButtonText}</span>}

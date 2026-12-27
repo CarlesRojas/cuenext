@@ -2,6 +2,7 @@ import { v } from 'convex/values'
 import type { MovieSectionItem, TvSectionItem } from '../src/type/section'
 import type { QueryCtx } from './_generated/server'
 import { query } from './_generated/server'
+import { isShowFinished } from './lib/nextEpisodeCompute'
 import { requireUser } from './requireUser'
 
 // Plain helpers shared by the full-sections queries, the paginated ones and the widget
@@ -53,7 +54,7 @@ export async function buildTvSections(context: QueryCtx, userId: string) {
 
     const noMoreEpisodes = nextEp.seasonNumber === -1 && nextEp.episodeNumber === -1
 
-    if (noMoreEpisodes && ['ended', 'canceled'].includes(nextEp.status)) finished.push(item)
+    if (isShowFinished(nextEp)) finished.push(item)
     else if (isStopped) stoppedWatching.push(item)
     else if (noMoreEpisodes) waitingForEpisodes.push(item)
     else if (nextEp.seasonNumber === 0 && nextEp.episodeNumber === 0) haventStarted.push(item)
