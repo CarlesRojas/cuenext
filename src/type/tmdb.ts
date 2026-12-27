@@ -240,7 +240,10 @@ export const tmdbCreditsSchema = z.object({
 })
 
 export const tmdbPostersSchema = z.object({
-  posters: z.array(z.object({ file_path: z.string() })),
+  original_language: z.string(),
+  images: z.object({
+    posters: z.array(z.object({ file_path: z.string(), iso_639_1: z.string().nullable() })),
+  }),
 })
 
 // Sub-responses appended via TMDB's append_to_response are identical to the standalone
@@ -277,6 +280,7 @@ export const tmdbMovieExtrasSchema = tmdbMovieSchema.extend({
 export type TmdbTvExtras = z.infer<typeof tmdbTvExtrasSchema>
 export type TmdbMovieExtras = z.infer<typeof tmdbMovieExtrasSchema>
 
+export type TmdbPosters = z.infer<typeof tmdbPostersSchema>
 export type TmdbMovieMinimal = z.infer<typeof tmdbMovieMinimalSchema>
 export type TmdbMovie = z.infer<typeof tmdbMovieSchema>
 export type TmdbTv = z.infer<typeof tmdbTvSchema>

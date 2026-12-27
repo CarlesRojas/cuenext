@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '#/component/ui
 import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { cn } from '#/lib/cn'
 import { getTmdbImageUrl } from '#/lib/tmdbImage'
-import { tmdbStale } from '#/lib/tmdbQuery'
 import type { MediaType } from '#/type/media'
 import { faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -22,8 +21,8 @@ interface PosterPickerDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-// Every poster TMDB has for the title, best rated first. Picking one saves it for this user
-// only and closes the dialog.
+// The posters TMDB has for the title, without the translated ones. Picking one saves it for
+// this user only and closes the dialog.
 export function PosterPickerDialog({
   type,
   tmdbId,
@@ -36,15 +35,19 @@ export function PosterPickerDialog({
   const setCustomPoster = useDbMutation(api.customPoster.setCustomPoster)
   const [savingPoster, setSavingPoster] = useState<string | null>(null)
 
-  const {
-    data: posters,
-    isPending,
-    isError,
-  } = useQuery({
+  const { data, isPending, isError } = useQuery({
     ...convexAction(api.tmdb.getPosters, { type, tmdbId }),
-    ...tmdbStale(),
+    // Refreshed on every open (the server caches it), so a list saved in this browser never
+    // outlives a change in which posters are offered.
+    staleTime: 0,
     enabled: open,
   })
+
+  // The poster in use and the default one are always offered, whatever their language.
+  const pinned = [...new Set([currentPoster, defaultPoster])].filter(
+    (poster): poster is string => !!poster && !data?.includes(poster),
+  )
+  const posters = data && [...pinned, ...data]
 
   const onPick = async (poster: string) => {
     setSavingPoster(poster)
@@ -75,7 +78,7 @@ export function PosterPickerDialog({
         {message ? (
           <p className="py-8 text-center text-sm text-neutral-400">{message}</p>
         ) : (
-          <div className="-m-2 overflow-y-auto p-2">
+          <div className="scroll-container -m-2 p-2">
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
               {isPending &&
                 Array.from({ length: 10 }).map((_, index) => (

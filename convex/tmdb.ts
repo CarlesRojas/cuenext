@@ -16,6 +16,7 @@ import {
 } from '../src/type/tmdb'
 import { api } from './_generated/api'
 import { action } from './_generated/server'
+import { selectPosters } from './lib/selectPosters'
 import { CACHE_DURATIONS, fetchTmdbCached, fetchTmdbCachedWithMeta } from './tmdbCache'
 
 export const getDiscoverMovies = action({
@@ -345,20 +346,20 @@ export const getMovieExtras = action({
   },
 })
 
-// Every poster TMDB has for a title. `language` is what filters images, so leaving it out
-// returns the ones in all languages plus the ones without text.
+// The posters a user can choose from for a title. `language` is what filters images, so
+// leaving it out returns the ones in all languages plus the ones without text.
 export const getPosters = action({
   args: { type: v.union(v.literal('movie'), v.literal('tv')), tmdbId: v.number() },
   handler: async (context, args): Promise<string[]> => {
-    const { posters } = await fetchTmdbCached(
+    const title = await fetchTmdbCached(
       context,
       tmdbPostersSchema,
-      `/${args.type}/${args.tmdbId}/images`,
-      {},
+      `/${args.type}/${args.tmdbId}`,
+      { append_to_response: 'images' },
       CACHE_DURATIONS.ONE_DAY,
     )
 
-    return posters.map(poster => poster.file_path)
+    return selectPosters(title)
   },
 })
 
