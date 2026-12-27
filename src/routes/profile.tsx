@@ -405,6 +405,7 @@ function ProfilePage() {
       <div className="flex flex-col gap-6">
         <Section
           sectionKey={media === 'tv' ? 'profile-shows' : 'profile-movies'}
+          listKey={`${media}-${ratingFilter}`}
           title={media === 'tv' ? 'Finished Shows' : 'Finished Movies'}
           besidesTitle={<RatingFilterSelect value={ratingFilter} onChange={setRatingFilter} />}
           twoRows
@@ -442,6 +443,7 @@ function ProfilePage() {
         {(!isLoadingLibrary || counts) && (
           <Section
             sectionKey={media === 'tv' ? 'profile-show-reviews' : 'profile-movie-reviews'}
+            listKey={media}
             title={media === 'tv' ? 'Your Show Reviews' : 'Your Movie Reviews'}
           >
             {isLoadingLibrary &&
