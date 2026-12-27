@@ -39,7 +39,7 @@ const ShowEpisode = ({
     backdrop: showBackdrop,
   })
 
-  const { isWatchEpisodesLoading, watchMultipleEpisodes } = useWatchEpisodes({
+  const { watchMultipleEpisodes } = useWatchEpisodes({
     showId,
     showName,
     showPoster,
@@ -140,18 +140,14 @@ const ShowEpisode = ({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button onClick={() => toggleEpisodeWatched(true)} disabled={isWatchEpisodesLoading}>
+                <Button onClick={() => toggleEpisodeWatched(true)}>
                   <FontAwesomeIcon icon={faCheck} />
                   <span>{'Yes'}</span>
                 </Button>
               </DialogClose>
 
               <DialogClose asChild>
-                <Button
-                  variant="secondary"
-                  onClick={() => toggleEpisodeWatched(false)}
-                  disabled={isWatchEpisodesLoading}
-                >
+                <Button variant="secondary" onClick={() => toggleEpisodeWatched(false)}>
                   <FontAwesomeIcon icon={faTimes} />
                   <span>{'No'}</span>
                 </Button>

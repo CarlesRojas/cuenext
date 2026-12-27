@@ -1,23 +1,26 @@
 import { api } from '#/../convex/_generated/api'
 import { useFollowedIds } from '#/hooks/useFollowedIds'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { useOptimisticMutation } from '#/hooks/useOptimisticMutation'
 import { useUndoableAction } from '#/hooks/useUndoableAction'
+import { optimisticFollow, optimisticUnfollow } from '#/lib/optimisticTitles'
 import type { TmdbMovieMinimal } from '#/type/tmdb'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation as useDbMutation } from 'convex/react'
 
 export function useFollowMovie(movie: TmdbMovieMinimal) {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
   const { followedIds, isFollowedLoading } = useFollowedIds('movie')
   const isFollowed = followedIds.has(movie.id)
 
-  const markAsFollowed = useDbMutation(api.library.follow)
-  const unmarkAsFollowed = useDbMutation(api.library.unfollow)
+  const markAsFollowed = useOptimisticMutation(api.library.follow, optimisticFollow)
+  const unmarkAsFollowed = useOptimisticMutation(api.library.unfollow, optimisticUnfollow)
 
-  const { run, isPending } = useUndoableAction()
+  const run = useUndoableAction()
 
   const toggleFollow = (id: number, title: string) => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     const target = { type: 'movie' as const, tmdbId: id, title }
 
@@ -37,11 +40,9 @@ export function useFollowMovie(movie: TmdbMovieMinimal) {
       })
   }
 
-  const isLoading = isFollowedLoading || isPending
-
   return {
     isFollowed,
-    isFollowedLoading: isLoading,
+    isFollowedLoading,
     toggleFollow,
   }
 }

@@ -1,10 +1,12 @@
 import { api } from '#/../convex/_generated/api'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { useOptimisticMutation } from '#/hooks/useOptimisticMutation'
 import { useUndoableAction } from '#/hooks/useUndoableAction'
+import { optimisticUnwatchEpisode, optimisticWatchEpisode } from '#/lib/optimisticTitles'
 import type { TvSectionItemMinimal } from '#/type/section'
 import { useClerk } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
 import { useQuery } from '@tanstack/react-query'
-import { useMutation as useDbMutation } from 'convex/react'
 
 // All episode rows of a show share one getWatchedEpisodesForShow subscription (the show page
 // already loads it with identical args, so react-query dedupes them) instead of each row
@@ -13,10 +15,11 @@ import { useMutation as useDbMutation } from 'convex/react'
 // `knownIsWatched` to skip the query entirely.
 export function useWatchEpisode(episode: TvSectionItemMinimal, knownIsWatched?: boolean) {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
-  const { data: watchedEpisodes, isFetching } = useQuery({
+  const { data: watchedEpisodes, isLoading } = useQuery({
     ...convexQuery(api.watch.getWatchedEpisodesForShow, { showTmdbId: episode.showTmdbId }),
-    enabled: clerk.isSignedIn && knownIsWatched === undefined,
+    enabled: isSignedIn && knownIsWatched === undefined,
   })
 
   const isWatched =
@@ -26,14 +29,14 @@ export function useWatchEpisode(episode: TvSectionItemMinimal, knownIsWatched?: 
           we => we.seasonNumber === episode.seasonNumber && we.episodeNumber === episode.episodeNumber,
         )
 
-  const isWatchedLoading = knownIsWatched === undefined && isFetching
+  const isWatchedLoading = knownIsWatched === undefined && isLoading
 
-  const markEpisodeWatched = useDbMutation(api.watch.markEpisodeWatched)
-  const unmarkEpisodeWatched = useDbMutation(api.watch.unmarkEpisodeWatched)
-  const { run, isPending } = useUndoableAction()
+  const markEpisodeWatched = useOptimisticMutation(api.watch.markEpisodeWatched, optimisticWatchEpisode)
+  const unmarkEpisodeWatched = useOptimisticMutation(api.watch.unmarkEpisodeWatched, optimisticUnwatchEpisode)
+  const run = useUndoableAction()
 
   const onToggleWatch = () => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     const { showTmdbId, seasonNumber, episodeNumber, name } = episode
 
@@ -65,11 +68,9 @@ export function useWatchEpisode(episode: TvSectionItemMinimal, knownIsWatched?: 
       })
   }
 
-  const isLoading = isWatchedLoading || isPending
-
   return {
     isWatched,
-    isWatchedLoading: isLoading,
+    isWatchedLoading,
     onToggleWatch,
   }
 }

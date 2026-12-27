@@ -1,7 +1,9 @@
 import { api } from '#/../convex/_generated/api'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { useOptimisticMutation } from '#/hooks/useOptimisticMutation'
 import { useUndoableAction } from '#/hooks/useUndoableAction'
+import { optimisticUnwatchEpisodes, optimisticWatchEpisodes } from '#/lib/optimisticTitles'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation as useDbMutation } from 'convex/react'
 
 interface UseWatchEpisodesProps {
   showId: number
@@ -17,13 +19,17 @@ interface EpisodeIdentifier {
 
 export function useWatchEpisodes({ showId, showName, showPoster, showBackdrop }: UseWatchEpisodesProps) {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
-  const markEpisodesWatched = useDbMutation(api.watch.markMultipleEpisodesAsWatched)
-  const unmarkEpisodesWatched = useDbMutation(api.watch.unmarkMultipleEpisodesAsWatched)
-  const { run, isPending } = useUndoableAction()
+  const markEpisodesWatched = useOptimisticMutation(api.watch.markMultipleEpisodesAsWatched, optimisticWatchEpisodes)
+  const unmarkEpisodesWatched = useOptimisticMutation(
+    api.watch.unmarkMultipleEpisodesAsWatched,
+    optimisticUnwatchEpisodes,
+  )
+  const run = useUndoableAction()
 
   const watchMultipleEpisodes = (episodes: EpisodeIdentifier[], title: string) => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     run({
       type: 'tv',
@@ -42,7 +48,7 @@ export function useWatchEpisodes({ showId, showName, showPoster, showBackdrop }:
   }
 
   const unwatchMultipleEpisodes = (episodes: EpisodeIdentifier[], title: string) => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     run({
       type: 'tv',
@@ -53,5 +59,5 @@ export function useWatchEpisodes({ showId, showName, showPoster, showBackdrop }:
     })
   }
 
-  return { isWatchEpisodesLoading: isPending, watchMultipleEpisodes, unwatchMultipleEpisodes }
+  return { watchMultipleEpisodes, unwatchMultipleEpisodes }
 }

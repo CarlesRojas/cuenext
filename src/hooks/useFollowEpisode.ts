@@ -1,16 +1,19 @@
 import { api } from '#/../convex/_generated/api'
 import { useFollowedIds } from '#/hooks/useFollowedIds'
 import { useShowTrackState } from '#/hooks/useShowTrackState'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { useOptimisticMutation } from '#/hooks/useOptimisticMutation'
 import { useUndoableAction } from '#/hooks/useUndoableAction'
+import { optimisticFollow, optimisticStopOrUnfollow, optimisticUnstop } from '#/lib/optimisticTitles'
 import type { TmdbTvMinimal } from '#/type/tmdb'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation as useDbMutation } from 'convex/react'
 
 // The one track button of a show, shared by the show page and the cards: tracks an
 // untracked show, resumes a stopped one and stops any other. Stopping a show with no
 // watched episodes untracks it, the backend decides which of the two applies.
 export function useFollowEpisode(episode: TmdbTvMinimal) {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
   const { followedIds, isFollowedLoading } = useFollowedIds('tv')
   const { stoppedIds, finishedIds, isTrackStateLoading } = useShowTrackState()
@@ -19,13 +22,13 @@ export function useFollowEpisode(episode: TmdbTvMinimal) {
   const isStopped = isFollowed && stoppedIds.has(episode.id)
   const isFinished = isFollowed && finishedIds.has(episode.id)
 
-  const markAsFollowed = useDbMutation(api.library.follow)
-  const stopOrUnfollow = useDbMutation(api.stopped.stopOrUnfollow)
-  const setUnstopped = useDbMutation(api.stopped.setUnstopped)
-  const { run, isPending } = useUndoableAction()
+  const markAsFollowed = useOptimisticMutation(api.library.follow, optimisticFollow)
+  const stopOrUnfollow = useOptimisticMutation(api.stopped.stopOrUnfollow, optimisticStopOrUnfollow)
+  const setUnstopped = useOptimisticMutation(api.stopped.setUnstopped, optimisticUnstop)
+  const run = useUndoableAction()
 
   const toggleFollow = (id: number, title: string) => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     const target = { type: 'tv' as const, tmdbId: id, title }
 
@@ -57,7 +60,7 @@ export function useFollowEpisode(episode: TmdbTvMinimal) {
       })
   }
 
-  const isLoading = isFollowedLoading || isTrackStateLoading || isPending
+  const isLoading = isFollowedLoading || isTrackStateLoading
 
   return {
     isFollowed,
