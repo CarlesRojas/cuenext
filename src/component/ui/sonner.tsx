@@ -13,7 +13,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={'dark'}
-      className="toaster group"
+      // Radix disables pointer events on the body while a dialog or menu is open.
+      className="toaster group pointer-events-auto"
       position="top-right"
       offset={16}
       icons={{

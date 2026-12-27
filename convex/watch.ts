@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
 import { recomputeNextEpisodeInDb } from './lib/nextEpisodeCompute'
 import { applyStatsDelta, getEpisodeRuntime, getMovieRuntime } from './lib/statsDelta'
+import { recordUndo } from './lib/undo'
 import { markEpisodeWatchedForUser, markMovieWatchedForUser } from './lib/watchWrite'
 import { requireUser } from './requireUser'
 
@@ -33,7 +34,9 @@ export const markMovieWatched = mutation({
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    return await markMovieWatchedForUser(context, userId, args)
+    return await recordUndo(context, userId, { type: 'movie', tmdbId: args.tmdbId }, () =>
+      markMovieWatchedForUser(context, userId, args),
+    )
   },
 })
 
@@ -41,31 +44,25 @@ export const markMovieWatched = mutation({
 export const unmarkMovieWatched = mutation({
   args: {
     tmdbId: v.number(),
-    wasNotFollowed: v.optional(v.boolean()),
   },
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    const existing = await context.db
-      .query('movie')
-      .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.tmdbId))
-      .unique()
-
-    if (!existing) return
-
-    await context.db.delete(existing._id)
-
-    const runtime = await getMovieRuntime(context, args.tmdbId)
-    await applyStatsDelta(context, userId, { moviesWatchedCount: -1, movieTimeMinutes: -runtime })
-
-    if (args.wasNotFollowed) {
-      const followEntry = await context.db
-        .query('follow')
-        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'movie').eq('tmdbId', args.tmdbId))
+    return await recordUndo(context, userId, { type: 'movie', tmdbId: args.tmdbId }, async () => {
+      const existing = await context.db
+        .query('movie')
+        .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.tmdbId))
         .unique()
 
-      if (followEntry) await context.db.delete(followEntry._id)
-    }
+      if (!existing) return {}
+
+      await context.db.delete(existing._id)
+
+      const runtime = await getMovieRuntime(context, args.tmdbId)
+      await applyStatsDelta(context, userId, { moviesWatchedCount: -1, movieTimeMinutes: -runtime })
+
+      return {}
+    })
   },
 })
 
@@ -113,7 +110,9 @@ export const markEpisodeWatched = mutation({
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    return await markEpisodeWatchedForUser(context, userId, args)
+    return await recordUndo(context, userId, { type: 'tv', tmdbId: args.showTmdbId, episodes: [args] }, () =>
+      markEpisodeWatchedForUser(context, userId, args),
+    )
   },
 })
 
@@ -123,51 +122,33 @@ export const unmarkEpisodeWatched = mutation({
     showTmdbId: v.number(),
     seasonNumber: v.number(),
     episodeNumber: v.number(),
-    wasStopped: v.optional(v.boolean()),
-    wasNotFollowed: v.optional(v.boolean()),
   },
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    const existing = await context.db
-      .query('episode')
-      .withIndex('by_user_show_season_episode', q =>
-        q
-          .eq('userId', userId)
-          .eq('showTmdbId', args.showTmdbId)
-          .eq('seasonNumber', args.seasonNumber)
-          .eq('episodeNumber', args.episodeNumber),
-      )
-      .unique()
-
-    if (!existing) return { nextEpisodeRecomputed: true }
-
-    await context.db.delete(existing._id)
-
-    const runtime = await getEpisodeRuntime(context, args.showTmdbId, args.seasonNumber, args.episodeNumber)
-    await applyStatsDelta(context, userId, { episodesWatchedCount: -1, showTimeMinutes: -runtime })
-
-    if (args.wasStopped) {
-      const stoppedEntry = await context.db
-        .query('stopped')
-        .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.showTmdbId))
+    return await recordUndo(context, userId, { type: 'tv', tmdbId: args.showTmdbId, episodes: [args] }, async () => {
+      const existing = await context.db
+        .query('episode')
+        .withIndex('by_user_show_season_episode', q =>
+          q
+            .eq('userId', userId)
+            .eq('showTmdbId', args.showTmdbId)
+            .eq('seasonNumber', args.seasonNumber)
+            .eq('episodeNumber', args.episodeNumber),
+        )
         .unique()
 
-      if (!stoppedEntry) await context.db.insert('stopped', { userId, tmdbId: args.showTmdbId, stoppedAt: Date.now() })
-    }
+      if (!existing) return { nextEpisodeRecomputed: true }
 
-    if (args.wasNotFollowed) {
-      const followEntry = await context.db
-        .query('follow')
-        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'tv').eq('tmdbId', args.showTmdbId))
-        .unique()
+      await context.db.delete(existing._id)
 
-      if (followEntry) await context.db.delete(followEntry._id)
-    }
+      const runtime = await getEpisodeRuntime(context, args.showTmdbId, args.seasonNumber, args.episodeNumber)
+      await applyStatsDelta(context, userId, { episodesWatchedCount: -1, showTimeMinutes: -runtime })
 
-    const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
+      const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
 
-    return { nextEpisodeRecomputed }
+      return { nextEpisodeRecomputed }
+    })
   },
 })
 
@@ -203,76 +184,83 @@ export const markMultipleEpisodesAsWatched = mutation({
   },
   handler: async (context, { showName, showPoster, showBackdrop, ...args }) => {
     const userId = await requireUser(context)
-    const now = Date.now()
 
-    let insertedCount = 0
-    let insertedMinutes = 0
+    return await recordUndo(
+      context,
+      userId,
+      { type: 'tv', tmdbId: args.showTmdbId, episodes: args.episodes },
+      async () => {
+        const now = Date.now()
 
-    for (const episode of args.episodes) {
-      const existing = await context.db
-        .query('episode')
-        .withIndex('by_user_show_season_episode', q =>
-          q
-            .eq('userId', userId)
-            .eq('showTmdbId', args.showTmdbId)
-            .eq('seasonNumber', episode.seasonNumber)
-            .eq('episodeNumber', episode.episodeNumber),
-        )
-        .unique()
+        let insertedCount = 0
+        let insertedMinutes = 0
 
-      if (!existing) {
-        await context.db.insert('episode', {
-          userId,
-          showTmdbId: args.showTmdbId,
-          seasonNumber: episode.seasonNumber,
-          episodeNumber: episode.episodeNumber,
-          watchedAt: episode.watchedAt ?? now,
-        })
+        for (const episode of args.episodes) {
+          const existing = await context.db
+            .query('episode')
+            .withIndex('by_user_show_season_episode', q =>
+              q
+                .eq('userId', userId)
+                .eq('showTmdbId', args.showTmdbId)
+                .eq('seasonNumber', episode.seasonNumber)
+                .eq('episodeNumber', episode.episodeNumber),
+            )
+            .unique()
 
-        insertedCount++
-        insertedMinutes += await getEpisodeRuntime(
-          context,
-          args.showTmdbId,
-          episode.seasonNumber,
-          episode.episodeNumber,
-        )
-      }
-    }
+          if (!existing) {
+            await context.db.insert('episode', {
+              userId,
+              showTmdbId: args.showTmdbId,
+              seasonNumber: episode.seasonNumber,
+              episodeNumber: episode.episodeNumber,
+              watchedAt: episode.watchedAt ?? now,
+            })
 
-    if (insertedCount > 0)
-      await applyStatsDelta(context, userId, { episodesWatchedCount: insertedCount, showTimeMinutes: insertedMinutes })
+            insertedCount++
+            insertedMinutes += await getEpisodeRuntime(
+              context,
+              args.showTmdbId,
+              episode.seasonNumber,
+              episode.episodeNumber,
+            )
+          }
+        }
 
-    const stoppedEntry = await context.db
-      .query('stopped')
-      .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.showTmdbId))
-      .unique()
+        if (insertedCount > 0)
+          await applyStatsDelta(context, userId, {
+            episodesWatchedCount: insertedCount,
+            showTimeMinutes: insertedMinutes,
+          })
 
-    const wasStopped = !!stoppedEntry
+        const stoppedEntry = await context.db
+          .query('stopped')
+          .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.showTmdbId))
+          .unique()
 
-    if (stoppedEntry) await context.db.delete(stoppedEntry._id)
+        if (stoppedEntry) await context.db.delete(stoppedEntry._id)
 
-    const followEntry = await context.db
-      .query('follow')
-      .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'tv').eq('tmdbId', args.showTmdbId))
-      .unique()
+        const followEntry = await context.db
+          .query('follow')
+          .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'tv').eq('tmdbId', args.showTmdbId))
+          .unique()
 
-    const wasNotFollowed = !followEntry
+        if (!followEntry)
+          await context.db.insert('follow', {
+            userId,
+            type: 'tv' as const,
+            tmdbId: args.showTmdbId,
+            name: showName,
+            poster: showPoster,
+            backdrop: showBackdrop,
+            followedAt: args.episodes[0]?.watchedAt ?? now,
+            releaseDate: args.releaseDate,
+          })
 
-    if (wasNotFollowed)
-      await context.db.insert('follow', {
-        userId,
-        type: 'tv' as const,
-        tmdbId: args.showTmdbId,
-        name: showName,
-        poster: showPoster,
-        backdrop: showBackdrop,
-        followedAt: args.episodes[0]?.watchedAt ?? now,
-        releaseDate: args.releaseDate,
-      })
+        const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
 
-    const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
-
-    return { wasStopped, wasNotFollowed, nextEpisodeRecomputed }
+        return { nextEpisodeRecomputed }
+      },
+    )
   },
 })
 
@@ -286,58 +274,53 @@ export const unmarkMultipleEpisodesAsWatched = mutation({
         episodeNumber: v.number(),
       }),
     ),
-    wasStopped: v.optional(v.boolean()),
-    wasNotFollowed: v.optional(v.boolean()),
   },
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    let deletedCount = 0
-    let deletedMinutes = 0
+    return await recordUndo(
+      context,
+      userId,
+      { type: 'tv', tmdbId: args.showTmdbId, episodes: args.episodes },
+      async () => {
+        let deletedCount = 0
+        let deletedMinutes = 0
 
-    for (const episode of args.episodes) {
-      const existing = await context.db
-        .query('episode')
-        .withIndex('by_user_show_season_episode', q =>
-          q
-            .eq('userId', userId)
-            .eq('showTmdbId', args.showTmdbId)
-            .eq('seasonNumber', episode.seasonNumber)
-            .eq('episodeNumber', episode.episodeNumber),
-        )
-        .unique()
+        for (const episode of args.episodes) {
+          const existing = await context.db
+            .query('episode')
+            .withIndex('by_user_show_season_episode', q =>
+              q
+                .eq('userId', userId)
+                .eq('showTmdbId', args.showTmdbId)
+                .eq('seasonNumber', episode.seasonNumber)
+                .eq('episodeNumber', episode.episodeNumber),
+            )
+            .unique()
 
-      if (existing) {
-        await context.db.delete(existing._id)
+          if (existing) {
+            await context.db.delete(existing._id)
 
-        deletedCount++
-        deletedMinutes += await getEpisodeRuntime(context, args.showTmdbId, episode.seasonNumber, episode.episodeNumber)
-      }
-    }
+            deletedCount++
+            deletedMinutes += await getEpisodeRuntime(
+              context,
+              args.showTmdbId,
+              episode.seasonNumber,
+              episode.episodeNumber,
+            )
+          }
+        }
 
-    if (deletedCount > 0)
-      await applyStatsDelta(context, userId, { episodesWatchedCount: -deletedCount, showTimeMinutes: -deletedMinutes })
+        if (deletedCount > 0)
+          await applyStatsDelta(context, userId, {
+            episodesWatchedCount: -deletedCount,
+            showTimeMinutes: -deletedMinutes,
+          })
 
-    if (args.wasStopped) {
-      const stoppedEntry = await context.db
-        .query('stopped')
-        .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.showTmdbId))
-        .unique()
+        const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
 
-      if (!stoppedEntry) await context.db.insert('stopped', { userId, tmdbId: args.showTmdbId, stoppedAt: Date.now() })
-    }
-
-    if (args.wasNotFollowed) {
-      const followEntry = await context.db
-        .query('follow')
-        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'tv').eq('tmdbId', args.showTmdbId))
-        .unique()
-
-      if (followEntry) await context.db.delete(followEntry._id)
-    }
-
-    const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
-
-    return { nextEpisodeRecomputed }
+        return { nextEpisodeRecomputed }
+      },
+    )
   },
 })

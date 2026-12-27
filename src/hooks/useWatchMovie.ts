@@ -1,9 +1,8 @@
 import { api } from '#/../convex/_generated/api'
 import { useMediaUserState } from '#/hooks/useMediaUserState'
-import { useUndoToast } from '#/hooks/useUndoToast'
+import { useUndoableAction } from '#/hooks/useUndoableAction'
 import type { MovieSectionItem } from '#/type/section'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation } from '@tanstack/react-query'
 import { useMutation as useDbMutation } from 'convex/react'
 
 // Section items already carry watchedAt, so watchlist cards derive the watched state
@@ -12,7 +11,6 @@ import { useMutation as useDbMutation } from 'convex/react'
 // user-state query.
 export function useWatchMovie(movie: MovieSectionItem, knownIsWatched?: boolean) {
   const clerk = useClerk()
-  const { showUndoToast } = useUndoToast()
 
   const { userState, isUserStateLoading } = useMediaUserState('movie', movie.tmdbId, knownIsWatched === undefined)
   const isWatched = knownIsWatched !== undefined ? knownIsWatched : userState?.isWatched
@@ -21,62 +19,29 @@ export function useWatchMovie(movie: MovieSectionItem, knownIsWatched?: boolean)
   const markMovieWatched = useDbMutation(api.watch.markMovieWatched)
   const unmarkMovieWatched = useDbMutation(api.watch.unmarkMovieWatched)
 
-  const watch = useMutation({
-    mutationFn: async (args: Parameters<typeof markMovieWatched>[0]) => {
-      return await markMovieWatched(args)
-    },
-  })
+  const { run, isPending } = useUndoableAction()
 
-  const unwatch = useMutation({
-    mutationFn: async (args: { wasNotFollowed?: boolean } & Parameters<typeof unmarkMovieWatched>[0]) => {
-      await unmarkMovieWatched(args)
-    },
-  })
-
-  const onToggleWatch = async () => {
+  const onToggleWatch = () => {
     if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
-    const mediaKey = `movie-${movie.tmdbId}`
+    const target = { type: 'movie' as const, tmdbId: movie.tmdbId, title: movie.name }
 
-    if (isWatched) {
-      await unwatch.mutateAsync({ tmdbId: movie.tmdbId })
-
-      showUndoToast(
-        movie.name,
-        'unwatch',
-        mediaKey,
-        async () =>
-          await watch.mutateAsync({
-            tmdbId: movie.tmdbId,
-            name: movie.name,
-            poster: movie.poster ?? null,
-            backdrop: movie.backdrop ?? null,
-            releaseDate: movie.releaseDate,
-          }),
-      )
-    } else {
-      const result = await watch.mutateAsync({
-        tmdbId: movie.tmdbId,
-        name: movie.name,
-        poster: movie.poster ?? null,
-        backdrop: movie.backdrop ?? null,
-        releaseDate: movie.releaseDate,
+    if (isWatched) run({ ...target, actionType: 'unwatch', action: unmarkMovieWatched({ tmdbId: movie.tmdbId }) })
+    else
+      run({
+        ...target,
+        actionType: 'watch',
+        action: markMovieWatched({
+          tmdbId: movie.tmdbId,
+          name: movie.name,
+          poster: movie.poster ?? null,
+          backdrop: movie.backdrop ?? null,
+          releaseDate: movie.releaseDate,
+        }),
       })
-
-      showUndoToast(
-        movie.name,
-        'watch',
-        mediaKey,
-        async () =>
-          await unwatch.mutateAsync({
-            ...result,
-            tmdbId: movie.tmdbId,
-          }),
-      )
-    }
   }
 
-  const isLoading = isWatchedLoading || watch.isPending || unwatch.isPending
+  const isLoading = isWatchedLoading || isPending
 
   return {
     isWatched,

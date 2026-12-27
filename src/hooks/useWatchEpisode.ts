@@ -1,10 +1,10 @@
 import { api } from '#/../convex/_generated/api'
-import { useUndoToast } from '#/hooks/useUndoToast'
+import { useUndoableAction } from '#/hooks/useUndoableAction'
 import type { TvSectionItemMinimal } from '#/type/section'
 import { useClerk } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useAction, useMutation as useDbMutation } from 'convex/react'
+import { useQuery } from '@tanstack/react-query'
+import { useMutation as useDbMutation } from 'convex/react'
 
 // All episode rows of a show share one getWatchedEpisodesForShow subscription (the show page
 // already loads it with identical args, so react-query dedupes them) instead of each row
@@ -13,7 +13,6 @@ import { useAction, useMutation as useDbMutation } from 'convex/react'
 // `knownIsWatched` to skip the query entirely.
 export function useWatchEpisode(episode: TvSectionItemMinimal, knownIsWatched?: boolean) {
   const clerk = useClerk()
-  const { showUndoToast } = useUndoToast()
 
   const { data: watchedEpisodes, isFetching } = useQuery({
     ...convexQuery(api.watch.getWatchedEpisodesForShow, { showTmdbId: episode.showTmdbId }),
@@ -31,81 +30,42 @@ export function useWatchEpisode(episode: TvSectionItemMinimal, knownIsWatched?: 
 
   const markEpisodeWatched = useDbMutation(api.watch.markEpisodeWatched)
   const unmarkEpisodeWatched = useDbMutation(api.watch.unmarkEpisodeWatched)
-  const updateNextEpisode = useAction(api.nextEpisode.updateNextEpisode)
+  const { run, isPending } = useUndoableAction()
 
-  const watch = useMutation({
-    mutationFn: async (args: Parameters<typeof markEpisodeWatched>[0]) => {
-      const result = await markEpisodeWatched(args)
-      // The mutation already recomputed the next episode unless its season data was stale.
-      if (!result.nextEpisodeRecomputed) await updateNextEpisode({ tmdbId: args.showTmdbId })
-      return result
-    },
-  })
-
-  const unwatch = useMutation({
-    mutationFn: async (
-      args: { wasStopped?: boolean; wasNotFollowed?: boolean } & Parameters<typeof unmarkEpisodeWatched>[0],
-    ) => {
-      const result = await unmarkEpisodeWatched(args)
-      if (!result.nextEpisodeRecomputed) await updateNextEpisode({ tmdbId: episode.showTmdbId })
-    },
-  })
-
-  const onToggleWatch = async () => {
+  const onToggleWatch = () => {
     if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
-    const title = `S${episode.seasonNumber + 1} E${episode.episodeNumber + 1} of ${episode.name}`
-    const mediaKey = `tv-${episode.showTmdbId}`
+    const { showTmdbId, seasonNumber, episodeNumber, name } = episode
 
-    if (isWatched) {
-      await unwatch.mutateAsync({
-        showTmdbId: episode.showTmdbId,
-        seasonNumber: episode.seasonNumber,
-        episodeNumber: episode.episodeNumber,
-      })
-
-      showUndoToast(
-        title,
-        'unwatch',
-        mediaKey,
-        async () =>
-          await watch.mutateAsync({
-            showTmdbId: episode.showTmdbId,
-            seasonNumber: episode.seasonNumber,
-            episodeNumber: episode.episodeNumber,
-            showName: episode.name,
-            showPoster: episode.poster ?? null,
-            showBackdrop: episode.backdrop ?? null,
-            releaseDate: 0,
-          }),
-      )
-    } else {
-      const result = await watch.mutateAsync({
-        showTmdbId: episode.showTmdbId,
-        seasonNumber: episode.seasonNumber,
-        episodeNumber: episode.episodeNumber,
-        showName: episode.name,
-        showPoster: episode.poster ?? null,
-        showBackdrop: episode.backdrop ?? null,
-        releaseDate: 0,
-      })
-
-      showUndoToast(
-        title,
-        'watch',
-        mediaKey,
-        async () =>
-          await unwatch.mutateAsync({
-            ...result,
-            showTmdbId: episode.showTmdbId,
-            seasonNumber: episode.seasonNumber,
-            episodeNumber: episode.episodeNumber,
-          }),
-      )
+    const target = {
+      type: 'tv' as const,
+      tmdbId: showTmdbId,
+      title: `S${seasonNumber + 1} E${episodeNumber + 1} of ${name}`,
     }
+
+    if (isWatched)
+      run({
+        ...target,
+        actionType: 'unwatch',
+        action: unmarkEpisodeWatched({ showTmdbId, seasonNumber, episodeNumber }),
+      })
+    else
+      run({
+        ...target,
+        actionType: 'watch',
+        action: markEpisodeWatched({
+          showTmdbId,
+          seasonNumber,
+          episodeNumber,
+          showName: name,
+          showPoster: episode.poster ?? null,
+          showBackdrop: episode.backdrop ?? null,
+          releaseDate: 0,
+        }),
+      })
   }
 
-  const isLoading = isWatchedLoading || watch.isPending || unwatch.isPending
+  const isLoading = isWatchedLoading || isPending
 
   return {
     isWatched,

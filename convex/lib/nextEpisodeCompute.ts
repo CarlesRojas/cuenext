@@ -68,13 +68,15 @@ export async function recomputeNextEpisodeInDb(
   context: MutationCtx,
   userId: string,
   showTmdbId: number,
+  { allowStale = false } = {},
 ): Promise<boolean> {
   const existing = await context.db
     .query('nextEpisode')
     .withIndex('by_user_show', q => q.eq('userId', userId).eq('showTmdbId', showTmdbId))
     .unique()
 
-  if (!existing || !isSeasonDataFresh(existing.seasonDataUpdatedAt, Date.now())) return false
+  if (!existing) return false
+  if (!allowStale && !isSeasonDataFresh(existing.seasonDataUpdatedAt, Date.now())) return false
 
   const watchedEpisodes = await context.db
     .query('episode')
