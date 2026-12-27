@@ -1,8 +1,7 @@
 import { api } from '#/../convex/_generated/api'
-import { useUndoToast } from '#/hooks/useUndoToast'
+import { useUndoableAction } from '#/hooks/useUndoableAction'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation } from '@tanstack/react-query'
-import { useAction, useMutation as useDbMutation } from 'convex/react'
+import { useMutation as useDbMutation } from 'convex/react'
 
 interface UseWatchEpisodesProps {
   showId: number
@@ -18,73 +17,41 @@ interface EpisodeIdentifier {
 
 export function useWatchEpisodes({ showId, showName, showPoster, showBackdrop }: UseWatchEpisodesProps) {
   const clerk = useClerk()
-  const { showUndoToast } = useUndoToast()
 
   const markEpisodesWatched = useDbMutation(api.watch.markMultipleEpisodesAsWatched)
   const unmarkEpisodesWatched = useDbMutation(api.watch.unmarkMultipleEpisodesAsWatched)
-  const updateNextEpisode = useAction(api.nextEpisode.updateNextEpisode)
+  const { run, isPending } = useUndoableAction()
 
-  const watchEpisodes = useMutation({
-    mutationFn: async ({ episodes }: { episodes: EpisodeIdentifier[] }) => {
-      const result = await markEpisodesWatched({
+  const watchMultipleEpisodes = (episodes: EpisodeIdentifier[], title: string) => {
+    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+
+    run({
+      type: 'tv',
+      tmdbId: showId,
+      title,
+      actionType: 'watchMultiple',
+      action: markEpisodesWatched({
         showTmdbId: showId,
         episodes,
         showName,
         showPoster: showPoster ?? null,
         showBackdrop: showBackdrop ?? null,
         releaseDate: 0,
-      })
+      }),
+    })
+  }
 
-      // The mutation already recomputed the next episode unless its season data was stale.
-      if (!result.nextEpisodeRecomputed) await updateNextEpisode({ tmdbId: showId })
-
-      return result
-    },
-  })
-
-  const unwatchEpisodes = useMutation({
-    mutationFn: async ({
-      episodes,
-      wasStopped,
-      wasNotFollowed,
-    }: {
-      episodes: EpisodeIdentifier[]
-      wasStopped?: boolean
-      wasNotFollowed?: boolean
-    }) => {
-      const result = await unmarkEpisodesWatched({
-        showTmdbId: showId,
-        episodes,
-        wasStopped,
-        wasNotFollowed,
-      })
-
-      if (!result.nextEpisodeRecomputed) await updateNextEpisode({ tmdbId: showId })
-    },
-  })
-
-  const watchMultipleEpisodes = async (episodes: EpisodeIdentifier[], title: string) => {
+  const unwatchMultipleEpisodes = (episodes: EpisodeIdentifier[], title: string) => {
     if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
-    const result = await watchEpisodes.mutateAsync({ episodes })
-    showUndoToast(
+    run({
+      type: 'tv',
+      tmdbId: showId,
       title,
-      'watchMultiple',
-      `tv-${showId}`,
-      async () => await unwatchEpisodes.mutateAsync({ episodes, ...result }),
-    )
+      actionType: 'unwatchMultiple',
+      action: unmarkEpisodesWatched({ showTmdbId: showId, episodes }),
+    })
   }
 
-  const unwatchMultipleEpisodes = async (episodes: EpisodeIdentifier[], title: string) => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
-
-    await unwatchEpisodes.mutateAsync({ episodes })
-    showUndoToast(title, 'unwatchMultiple', `tv-${showId}`, async () => await watchEpisodes.mutateAsync({ episodes }))
-  }
-
-  return {
-    isWatchEpisodesLoading: watchEpisodes.isPending || unwatchEpisodes.isPending,
-    watchMultipleEpisodes,
-    unwatchMultipleEpisodes,
-  }
+  return { isWatchEpisodesLoading: isPending, watchMultipleEpisodes, unwatchMultipleEpisodes }
 }

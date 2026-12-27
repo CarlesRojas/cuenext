@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
+import { recordUndo } from './lib/undo'
 import { requireUser } from './requireUser'
 
 // TODO optimistic update
@@ -17,33 +18,37 @@ export const follow = mutation({
     const userId = await requireUser(context)
     const followedAt = args.followedAt ?? Date.now()
 
-    const existing = await context.db
-      .query('follow')
-      .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', args.type).eq('tmdbId', args.tmdbId))
-      .unique()
+    return await recordUndo(context, userId, args, async () => {
+      const existing = await context.db
+        .query('follow')
+        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', args.type).eq('tmdbId', args.tmdbId))
+        .unique()
 
-    if (existing) return
+      if (existing) return {}
 
-    await context.db.insert('follow', {
-      userId,
-      type: args.type,
-      tmdbId: args.tmdbId,
-      name: args.name,
-      poster: args.poster,
-      backdrop: args.backdrop,
-      followedAt,
-      releaseDate: args.releaseDate,
+      await context.db.insert('follow', {
+        userId,
+        type: args.type,
+        tmdbId: args.tmdbId,
+        name: args.name,
+        poster: args.poster,
+        backdrop: args.backdrop,
+        followedAt,
+        releaseDate: args.releaseDate,
+      })
+
+      if (args.type !== 'tv') return {}
+
+      // Tracking a show again starts it afresh, not in the stopped list it was in before.
+      const stopped = await context.db
+        .query('stopped')
+        .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.tmdbId))
+        .unique()
+
+      if (stopped) await context.db.delete(stopped._id)
+
+      return {}
     })
-
-    if (args.type !== 'tv') return
-
-    // Tracking a show again starts it afresh, not in the stopped list it was in before.
-    const stopped = await context.db
-      .query('stopped')
-      .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.tmdbId))
-      .unique()
-
-    if (stopped) await context.db.delete(stopped._id)
   },
 })
 
@@ -56,12 +61,16 @@ export const unfollow = mutation({
   handler: async (context, args) => {
     const userId = await requireUser(context)
 
-    const existing = await context.db
-      .query('follow')
-      .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', args.type).eq('tmdbId', args.tmdbId))
-      .unique()
+    return await recordUndo(context, userId, args, async () => {
+      const existing = await context.db
+        .query('follow')
+        .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', args.type).eq('tmdbId', args.tmdbId))
+        .unique()
 
-    if (existing) await context.db.delete(existing._id)
+      if (existing) await context.db.delete(existing._id)
+
+      return {}
+    })
   },
 })
 

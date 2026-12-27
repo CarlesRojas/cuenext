@@ -53,8 +53,6 @@ export async function markEpisodeWatchedForUser(
     .withIndex('by_user_tmdbId', q => q.eq('userId', userId).eq('tmdbId', args.showTmdbId))
     .unique()
 
-  const wasStopped = !!stoppedEntry
-
   if (stoppedEntry) await context.db.delete(stoppedEntry._id)
 
   const followEntry = await context.db
@@ -62,9 +60,7 @@ export async function markEpisodeWatchedForUser(
     .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'tv').eq('tmdbId', args.showTmdbId))
     .unique()
 
-  const wasNotFollowed = !followEntry
-
-  if (wasNotFollowed)
+  if (!followEntry)
     await context.db.insert('follow', {
       userId,
       type: 'tv' as const,
@@ -78,7 +74,7 @@ export async function markEpisodeWatchedForUser(
 
   const nextEpisodeRecomputed = await recomputeNextEpisodeInDb(context, userId, args.showTmdbId)
 
-  return { wasStopped, wasNotFollowed, nextEpisodeRecomputed }
+  return { nextEpisodeRecomputed }
 }
 
 export interface MarkMovieWatchedArgs {
@@ -114,9 +110,7 @@ export async function markMovieWatchedForUser(
     .withIndex('by_user_type_tmdbId', q => q.eq('userId', userId).eq('type', 'movie').eq('tmdbId', args.tmdbId))
     .unique()
 
-  const wasNotFollowed = !followEntry
-
-  if (wasNotFollowed)
+  if (!followEntry)
     await context.db.insert('follow', {
       userId,
       type: 'movie' as const,
@@ -128,5 +122,5 @@ export async function markMovieWatchedForUser(
       releaseDate: args.releaseDate,
     })
 
-  return { wasNotFollowed }
+  return {}
 }
