@@ -133,6 +133,7 @@ function RouteComponent() {
         <>
           <Section
             sectionKey="dropping-this-week"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.UPCOMING, media, category?.label)}
             key="dropping-this-week"
             twoRows
@@ -159,6 +160,7 @@ function RouteComponent() {
 
           <Section
             sectionKey="trending-shows"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.TRENDING, media, category?.label)}
             key="trending-shows"
             twoRows
@@ -187,6 +189,7 @@ function RouteComponent() {
 
           <Section
             sectionKey="top-rated-shows"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.TOP, media, category?.label)}
             key="top-rated-shows"
             twoRows
@@ -217,6 +220,7 @@ function RouteComponent() {
         <>
           <Section
             sectionKey="upcoming-movies"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.UPCOMING, media, category?.label)}
             key="upcoming-movies"
             twoRows
@@ -245,6 +249,7 @@ function RouteComponent() {
 
           <Section
             sectionKey="trending-movies"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.TRENDING, media, category?.label)}
             key="trending-movies"
             twoRows
@@ -273,6 +278,7 @@ function RouteComponent() {
 
           <Section
             sectionKey="top-rated-movies"
+            listKey={category?.slug}
             title={getListTitle(SeeAllList.TOP, media, category?.label)}
             key="top-rated-movies"
             twoRows

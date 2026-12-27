@@ -16,6 +16,11 @@ const MIN_POSTER_WIDTH = 160
 
 interface SectionProps {
   sectionKey: string
+
+  // Set it when the same section can show different lists (by category, by filter...): a new list
+  // appears in place and from its start, while changes within a list are animated.
+  listKey?: string
+
   title: ReactNode
   children?: ReactNode
   canCollapse?: boolean
@@ -37,6 +42,7 @@ interface SectionProps {
 
 export function Section({
   sectionKey,
+  listKey,
   title,
   children,
   canCollapse = true,
@@ -54,7 +60,7 @@ export function Section({
 
   // Covers fade out when they leave the row (watched, untracked...) and the rest glide
   // into place, even when two-row mode makes one hop to another column.
-  const items = useAnimatedItems(children)
+  const items = useAnimatedItems(children, { listKey })
   const columns: Array<Array<ReactNode>> = []
   if (!twoRows || items.length === 2) items.forEach(item => columns.push([item]))
   else for (let index = 0; index < items.length; index += 2) columns.push(items.slice(index, index + 2))
@@ -114,7 +120,7 @@ export function Section({
           >
             <LayoutGroup id={sectionKey}>
               <Carousel
-                key={`${Math.floor(width / 200)}-${isMobile}`}
+                key={`${Math.floor(width / 200)}-${isMobile}-${listKey}`}
                 opts={{ align: 'start', dragFree: true, slidesToScroll: 'auto' }}
                 className="w-full"
               >

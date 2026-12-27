@@ -78,7 +78,7 @@ export function Reviews({ tmdbId, media, title, poster, backdrop }: ReviewsProps
       ...userReviews.map(review => <UserReviewCard key={review.id} review={review} />),
       ...tmdbReviews.map((review, index) => <ReviewCard key={`tmdb-${index}`} review={review} />),
     ],
-    'h-full',
+    { className: 'h-full' },
   )
 
   const onWrite = () => {
