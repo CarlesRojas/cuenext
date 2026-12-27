@@ -1,10 +1,8 @@
 import { env } from '#/env'
-import { QUERY_CACHE_STORAGE_KEY } from '#/lib/queryCache'
+import { connectQueryCache, persistTmdbQuery } from '#/lib/queryCache'
 import { routeTree } from '#/routeTree.gen'
 import { ConvexQueryClient } from '@convex-dev/react-query'
-import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
-import { QueryClient } from '@tanstack/react-query'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 import { ConvexProvider, ConvexReactClient } from 'convex/react'
@@ -19,21 +17,17 @@ export function getRouter() {
         queryKeyHashFn: convexQueryClient.hashFn(),
         queryFn: convexQueryClient.queryFn(),
         staleTime: 1000 * 60 * 60 * 24, // 24 hours
-        refetchOnMount: 'always',
+        persister: persistTmdbQuery,
       },
     },
   })
   convexQueryClient.connect(queryClient)
-
-  const persister = createAsyncStoragePersister({
-    storage: typeof window !== 'undefined' ? window.localStorage : undefined,
-    key: QUERY_CACHE_STORAGE_KEY,
-  })
+  connectQueryCache(queryClient)
 
   const router = createTanStackRouter({
     routeTree,
 
-    context: { queryClient, convexClient, convexQueryClient, urlParams: {} },
+    context: { queryClient, convexClient, convexQueryClient },
 
     defaultPreload: 'intent',
     scrollRestoration: true,
@@ -41,15 +35,9 @@ export function getRouter() {
     defaultPreloadStaleTime: 0,
 
     Wrap: ({ children }) => (
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister,
-          maxAge: 1000 * 60 * 60 * 24, // 24 hours
-        }}
-      >
+      <QueryClientProvider client={queryClient}>
         <ConvexProvider client={convexQueryClient.convexClient}>{children}</ConvexProvider>
-      </PersistQueryClientProvider>
+      </QueryClientProvider>
     ),
   })
 

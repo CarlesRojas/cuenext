@@ -108,5 +108,3 @@ function TermsAndConditions() {
     </main>
   )
 }
-
-export default TermsAndConditions

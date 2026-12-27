@@ -2,7 +2,7 @@ import { ClerkReady } from '#/component/NativeSignInStatus'
 import { nativeSignInDoneUrl } from '#/lib/nativeSignIn'
 import { SignUp } from '@clerk/tanstack-react-start'
 import { createFileRoute } from '@tanstack/react-router'
-import z from 'zod'
+import * as z from 'zod'
 
 // Finishes a Google sign up in the iOS sign in sheet when Clerk needs more fields than Google provides
 export const Route = createFileRoute('/native-sign-in/sign-up')({

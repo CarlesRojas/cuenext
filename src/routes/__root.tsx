@@ -5,39 +5,22 @@ import { Toaster } from '#/component/ui/sonner'
 import { env } from '#/env'
 import { ToastProvider } from '#/hooks/useUndoToast'
 import { seo } from '#/lib/seo'
+import { getSignedInHint } from '#/lib/signedInHint'
 import appCss from '#/styles.css?url'
-import type { UrlParams } from '#/type/url'
 import { UrlParamsSchema } from '#/type/url'
 import { ClerkProvider, useAuth } from '@clerk/tanstack-react-start'
-import { auth } from '@clerk/tanstack-react-start/server'
 import type { ConvexQueryClient } from '@convex-dev/react-query'
-import '@fontsource/montserrat/100.css'
-import '@fontsource/montserrat/200.css'
-import '@fontsource/montserrat/300.css'
-import '@fontsource/montserrat/400.css'
-import '@fontsource/montserrat/500.css'
-import '@fontsource/montserrat/600.css'
-import '@fontsource/montserrat/700.css'
-import '@fontsource/montserrat/800.css'
-import '@fontsource/montserrat/900.css'
 import type { QueryClient } from '@tanstack/react-query'
 import { HeadContent, Scripts, createRootRouteWithContext, useLocation, useRouteContext } from '@tanstack/react-router'
-import { createServerFn } from '@tanstack/react-start'
 import type { ConvexReactClient } from 'convex/react'
 import { ConvexProviderWithClerk } from 'convex/react-clerk'
 import type { ReactNode } from 'react'
-
-const fetchClerkAuth = createServerFn({ method: 'GET' }).handler(async () => {
-  const { userId, getToken, isAuthenticated } = await auth()
-  const token = await getToken({ template: 'convex' })
-  return { userId, token, isAuthenticated }
-})
+import { useState } from 'react'
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
   convexClient: ConvexReactClient
   convexQueryClient: ConvexQueryClient
-  urlParams: UrlParams
 }>()({
   head: () => ({
     meta: [
@@ -68,14 +51,6 @@ export const Route = createRootRouteWithContext<{
     ],
   }),
 
-  beforeLoad: async context => {
-    const { userId, token, isAuthenticated } = await fetchClerkAuth()
-
-    if (token) context.context.convexQueryClient.serverHttpClient?.setAuth(token)
-
-    return { userId, token, isAuthenticated, urlParams: context.location.search }
-  },
-
   notFoundComponent: () => <div>Not Found</div>,
   shellComponent: RootDocument,
   ssr: false,
@@ -90,12 +65,15 @@ function RootDocument({ children }: Props) {
   const context = useRouteContext({ from: Route.id })
   // The native sign in pages are transitions inside the iOS app's sign in sheet, so they skip the app shell
   const isNativeSignIn = useLocation({ select: location => location.pathname.startsWith('/native-sign-in') })
+  const [signedInHint] = useState(getSignedInHint)
 
   return (
     <ClerkProvider
       publishableKey={env.VITE_CLERK_PUBLISHABLE_KEY}
       afterSignOutUrl="/"
       appearance={{ elements: { modalBackdrop: '!bg-black/70 !backdrop-blur-sm' } }}
+      // The native sign in pages get the real state from the server instead
+      {...(!isNativeSignIn && signedInHint && { initialState: signedInHint })}
     >
       <ConvexProviderWithClerk client={context.convexClient} useAuth={useAuth}>
         <html

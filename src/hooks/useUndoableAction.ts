@@ -2,7 +2,6 @@ import { api } from '#/../convex/_generated/api'
 import type { ToastActionType } from '#/hooks/useUndoToast'
 import { useUndoToast } from '#/hooks/useUndoToast'
 import type { MediaType } from '#/type/media'
-import { useMutation } from '@tanstack/react-query'
 import { useAction } from 'convex/react'
 import type { UndoSnapshot } from '../../convex/lib/undo'
 
@@ -16,27 +15,18 @@ interface RunOptions {
 
 // Every action with an Undo toast goes through here. The toast follows the action alone: the
 // next episode refresh depends on TMDB, so it neither delays the Undo nor takes it away when
-// it fails. `isPending` covers both, so a card stays busy until its next episode is right.
+// it fails. The screen has nothing to wait for either: the mutation updates it optimistically.
 export function useUndoableAction() {
   const { showUndoToast } = useUndoToast()
   const updateNextEpisode = useAction(api.nextEpisode.updateNextEpisode)
 
-  const { mutate, isPending } = useMutation({
-    // The action is already on its way, and Convex holds it while offline by itself.
-    networkMode: 'always',
-    mutationFn: async ({ tmdbId, action }: RunOptions) => {
-      const { nextEpisodeRecomputed = true } = await action
-      if (!nextEpisodeRecomputed) await updateNextEpisode({ tmdbId })
-    },
-    onError: (error, { tmdbId }) => console.error('Failed to update title:', tmdbId, error),
-  })
-
-  const run = (options: RunOptions) => {
-    const { type, tmdbId, title, actionType, action } = options
-
+  return ({ type, tmdbId, title, actionType, action }: RunOptions) => {
     showUndoToast({ title, actionType, idKey: `${type}-${tmdbId}`, action })
-    mutate(options)
-  }
 
-  return { run, isPending }
+    action
+      .then(async ({ nextEpisodeRecomputed = true }) => {
+        if (!nextEpisodeRecomputed) await updateNextEpisode({ tmdbId })
+      })
+      .catch(error => console.error('Failed to update title:', tmdbId, error))
+  }
 }

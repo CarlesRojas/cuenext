@@ -4,7 +4,7 @@ import { Button } from '#/component/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '#/component/ui/dialog'
 import { useWatchEpisodes } from '#/hooks/useWatchEpisodes'
 import type { TmdbEpisode, TmdbSeason } from '#/type/tmdb'
-import { faCheck, faEye, faSpinner, faTimes, faTv } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faEye, faTimes, faTv } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
@@ -54,7 +54,7 @@ export function ShowSeason({
       ? (numberOfWatchedEpisodes / numberOfAiredEpisodes) * 100
       : 0
 
-  const { isWatchEpisodesLoading, watchMultipleEpisodes, unwatchMultipleEpisodes } = useWatchEpisodes({
+  const { watchMultipleEpisodes, unwatchMultipleEpisodes } = useWatchEpisodes({
     showId,
     showName,
     showPoster,
@@ -159,7 +159,7 @@ export function ShowSeason({
         <Button
           variant="watch"
           size="icon"
-          disabled={!numberOfAiredEpisodes || isWatchEpisodesLoading || !episodes || episodes.length === 0}
+          disabled={!numberOfAiredEpisodes || !episodes || episodes.length === 0}
           data-state={areAllEpisodesWatched ? 'on' : 'off'}
           onClick={() => {
             if (areAllEpisodesWatched) setIsUnwatchDialogOpen(true)
@@ -168,7 +168,7 @@ export function ShowSeason({
             else toggleEpisodesWatched(false)
           }}
         >
-          <FontAwesomeIcon icon={isWatchEpisodesLoading ? faSpinner : faEye} spin={isWatchEpisodesLoading} />
+          <FontAwesomeIcon icon={faEye} />
         </Button>
 
         <Dialog open={isUnwatchDialogOpen} onOpenChange={open => setIsUnwatchDialogOpen(open)}>
@@ -179,11 +179,7 @@ export function ShowSeason({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button
-                  variant="negative"
-                  onClick={() => toggleEpisodesWatched(false)}
-                  disabled={isWatchEpisodesLoading}
-                >
+                <Button variant="negative" onClick={() => toggleEpisodesWatched(false)}>
                   <FontAwesomeIcon icon={faEye} />
                   <span>{'Mark all as Unwatched'}</span>
                 </Button>
@@ -207,18 +203,14 @@ export function ShowSeason({
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button onClick={() => toggleEpisodesWatched(true)} disabled={isWatchEpisodesLoading}>
+                <Button onClick={() => toggleEpisodesWatched(true)}>
                   <FontAwesomeIcon icon={faCheck} />
                   <span>{'Yes'}</span>
                 </Button>
               </DialogClose>
 
               <DialogClose asChild>
-                <Button
-                  variant="secondary"
-                  onClick={() => toggleEpisodesWatched(false)}
-                  disabled={isWatchEpisodesLoading}
-                >
+                <Button variant="secondary" onClick={() => toggleEpisodesWatched(false)}>
                   <FontAwesomeIcon icon={faTimes} />
                   <span>{'No'}</span>
                 </Button>

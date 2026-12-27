@@ -1,5 +1,6 @@
 import BackButton from '#/component/BackButton'
 import { Cast } from '#/component/Cast'
+import { MediaPreview } from '#/component/MediaPreview'
 import { MovieDetails } from '#/component/MovieDetails'
 import { Recommendations } from '#/component/Recommendations'
 import { Reviews } from '#/component/Reviews'
@@ -7,15 +8,22 @@ import { ShowDetails } from '#/component/ShowDetails'
 import { ShowSeasons } from '#/component/ShowSeasons'
 import { Videos } from '#/component/Videos'
 import { WatchProviders } from '#/component/WatchProviders'
-import { useMediaExtras } from '#/hooks/useMediaExtras'
+import { movieExtrasQuery, showExtrasQuery, useMediaExtras } from '#/hooks/useMediaExtras'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useLocation } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { useWindowSize } from 'usehooks-ts'
 
 export const Route = createFileRoute('/media/$media/$tmdbId')({
   component: RouteComponent,
+
+  // Not awaited: the screen opens at once and the request is already on its way, since the
+  // finger touched the link
+  loader: ({ context: { queryClient }, params: { media, tmdbId } }) => {
+    if (media === 'movie') queryClient.prefetchQuery(movieExtrasQuery(Number(tmdbId)))
+    else queryClient.prefetchQuery(showExtrasQuery(Number(tmdbId)))
+  },
 })
 
 function RouteComponent() {
@@ -23,12 +31,15 @@ function RouteComponent() {
   const tmdbIdNumber = Number(tmdbId)
 
   const [showHeader, setShowHeader] = useState(false)
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const { movie, show } = useMediaExtras(media as MediaType, tmdbIdNumber)
 
   const displayName = media === 'movie' ? movie.data?.title : show.data?.name
+
+  const preview = useLocation({ select: location => location.state.mediaPreview })
+  const isLoading = media === 'movie' ? movie.isLoading : show.isLoading
 
   useEffect(() => {
     const scrollContainer = document.getElementById('scroll-container')
@@ -82,6 +93,7 @@ function RouteComponent() {
       </header>
 
       <div className="mb-16 flex w-full flex-col gap-2">
+        {isLoading && preview && <MediaPreview media={media as MediaType} tmdbId={tmdbIdNumber} {...preview} />}
         {media === 'movie' && movie.data && <MovieDetails movie={movie.data} />}
         {media === 'tv' && show.data && <ShowDetails show={show.data} />}
 

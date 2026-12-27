@@ -108,6 +108,7 @@ export function PosterCard(props: Props) {
       <Link
         to="/media/$media/$tmdbId"
         params={{ tmdbId: id.toString(), media }}
+        state={{ mediaPreview: { title, poster: imagePaths?.[0], backdrop: imagePaths?.[1] } }}
         search={searchParams}
         className="duration-slow relative flex h-full w-full flex-col gap-2 overflow-hidden rounded-[22px] border border-neutral-500/40 bg-neutral-800 shadow-xl transition-transform hover:scale-[1.07] focus-visible:scale-[1.07] disabled:pointer-events-none"
         disabled={isWatchLoading || isFollowLoading}

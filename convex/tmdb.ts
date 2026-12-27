@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { z } from 'zod'
-import type { TmdbMovie, TmdbTv } from '../src/type/tmdb'
+import type { TmdbMovie, TmdbSeason, TmdbTv } from '../src/type/tmdb'
 import {
   paginated,
   tmdbEpisodeMinimalSchema,
@@ -15,9 +15,16 @@ import {
   tmdbTvSchema,
 } from '../src/type/tmdb'
 import { api } from './_generated/api'
+import type { ActionCtx } from './_generated/server'
 import { action } from './_generated/server'
 import { selectPosters } from './lib/selectPosters'
-import { CACHE_DURATIONS, fetchTmdbCached, fetchTmdbCachedWithMeta } from './tmdbCache'
+import { CACHE_DURATIONS, fetchTmdbCached, fetchTmdbCachedMany, fetchTmdbCachedWithMeta } from './tmdbCache'
+
+// TMDB's lists rarely carry runtimes, so most of the time there is nothing to write.
+async function saveRuntimes(context: ActionCtx, results: TmdbMovie[]) {
+  const movies = results.flatMap(({ id, runtime }) => (runtime ? [{ tmdbId: id, runtime }] : []))
+  if (movies.length > 0) await context.runMutation(api.movieInfo.saveMovieInfo, { movies })
+}
 
 export const getDiscoverMovies = action({
   args: {
@@ -135,14 +142,7 @@ export const getDiscoverMovies = action({
       ...params,
     })
 
-    await context.runMutation(api.movieInfo.saveMovieInfo, {
-      movies: results.results
-        .map((movie: TmdbMovie) => {
-          const runtime = movie.runtime
-          return runtime ? { tmdbId: movie.id, runtime } : null
-        })
-        .filter(movie => movie !== null),
-    })
+    await saveRuntimes(context, results.results)
 
     return results
   },
@@ -363,28 +363,42 @@ export const getPosters = action({
   },
 })
 
+export interface SeasonKey {
+  tmdbId: number
+  seasonNumber: number
+}
+
+// Several seasons at once, of one or many shows, saving the episode runtimes the stats need
+// the first time each season is fetched. A season that fails comes back as null. Season 0
+// holds the specials, which are not tracked.
+export async function fetchSeasons(context: ActionCtx, seasons: SeasonKey[]): Promise<(TmdbSeason | null)[]> {
+  const results = await fetchTmdbCachedMany(
+    context,
+    tmdbSeasonSchema,
+    seasons.map(({ tmdbId, seasonNumber }) => `/tv/${tmdbId}/season/${seasonNumber}`),
+  )
+
+  const episodes = results.flatMap((result, index) => {
+    const { tmdbId, seasonNumber } = seasons[index]
+    if (!result || result.fromCache || seasonNumber <= 0) return []
+
+    return (result.data.episodes ?? []).flatMap(({ episode_number, runtime }) =>
+      runtime && runtime > 0
+        ? [{ showTmdbId: tmdbId, seasonNumber: seasonNumber - 1, episodeNumber: episode_number - 1, runtime }]
+        : [],
+    )
+  })
+
+  if (episodes.length > 0) await context.runMutation(api.episodeInfo.saveEpisodeInfo, { episodes })
+
+  return results.map(result => result?.data ?? null)
+}
+
 export const getShowSeasonDetails = action({
   args: { tmdbId: v.number(), seasonNumber: v.number() },
-  handler: async (context, args) => {
-    const { data: seasonDetails, fromCache } = await fetchTmdbCachedWithMeta(
-      context,
-      tmdbSeasonSchema,
-      `/tv/${args.tmdbId}/season/${args.seasonNumber}`,
-    )
-
-    if (!fromCache && args.seasonNumber > 0 && seasonDetails.episodes && Array.isArray(seasonDetails.episodes)) {
-      const episodeRuntimes = seasonDetails.episodes
-        .filter(episode => !!episode.runtime && episode.runtime > 0)
-        .map(episode => ({
-          showTmdbId: args.tmdbId,
-          seasonNumber: args.seasonNumber - 1,
-          episodeNumber: episode.episode_number - 1,
-          runtime: episode.runtime!,
-        }))
-
-      if (episodeRuntimes.length > 0)
-        await context.runMutation(api.episodeInfo.saveEpisodeInfo, { episodes: episodeRuntimes })
-    }
+  handler: async (context, args): Promise<TmdbSeason> => {
+    const [seasonDetails] = await fetchSeasons(context, [args])
+    if (!seasonDetails) throw new Error(`Failed to fetch season ${args.seasonNumber} of show ${args.tmdbId}`)
 
     return seasonDetails
   },
@@ -414,36 +428,22 @@ export const getUpcomingTv = action({
       airDate: string
     }> = []
 
-    for (const show of tvWatchlist) {
-      try {
-        const showDetails = await fetchTmdbCached(context, tmdbTvSchema, `/tv/${show.tmdbId}`)
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
 
-        const nextEpisode = showDetails.next_episode_to_air
-        if (!nextEpisode) continue
+    const details = await fetchTmdbCachedMany(
+      context,
+      tmdbTvSchema,
+      tvWatchlist.map(show => `/tv/${show.tmdbId}`),
+    )
 
-        const airDateString = nextEpisode.air_date
-        if (!airDateString) continue
+    tvWatchlist.forEach((show, index) => {
+      const showDetails = details[index]?.data
+      const airDate = showDetails?.next_episode_to_air?.air_date
+      if (!showDetails || !airDate || new Date(airDate) < yesterday) return
 
-        const airDate = new Date(airDateString)
-        const now = new Date()
-        const yesterday = new Date(now)
-        yesterday.setDate(now.getDate() - 1)
-
-        if (airDate < yesterday) continue
-
-        tvUpcoming.push({
-          tmdbId: show.tmdbId,
-          name: show.name,
-          poster: show.poster,
-          backdrop: show.backdrop,
-          type: 'tv',
-          episode: showDetails,
-          airDate: airDateString,
-        })
-      } catch (error) {
-        console.error(`Failed to fetch TV details for ${show.tmdbId}:`, error)
-      }
-    }
+      tvUpcoming.push({ ...show, episode: showDetails, airDate })
+    })
 
     const sortedTv = tvUpcoming.sort((a, b) => new Date(a.airDate).getTime() - new Date(b.airDate).getTime())
 
@@ -483,39 +483,30 @@ export const getUpcomingMovies = action({
       airDate: string
     }> = []
 
-    for (const movie of movieWatchlist) {
-      try {
-        const movieDetails = await fetchTmdbCached(context, tmdbMovieSchema, `/movie/${movie.tmdbId}`)
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
 
-        const runtime = movieDetails.runtime
-        if (runtime)
-          await context.runMutation(api.movieInfo.saveMovieInfo, {
-            movies: [{ tmdbId: movieDetails.id, runtime }],
-          })
+    const details = await fetchTmdbCachedMany(
+      context,
+      tmdbMovieSchema,
+      movieWatchlist.map(movie => `/movie/${movie.tmdbId}`),
+    )
 
-        const airDateString = movieDetails.release_date
-        if (!airDateString) continue
+    // Runtimes were already saved when a cached response was first fetched.
+    const newRuntimes = details.flatMap(result =>
+      result && !result.fromCache && result.data.runtime
+        ? [{ tmdbId: result.data.id, runtime: result.data.runtime }]
+        : [],
+    )
+    if (newRuntimes.length > 0) await context.runMutation(api.movieInfo.saveMovieInfo, { movies: newRuntimes })
 
-        const airDate = new Date(airDateString)
-        const now = new Date()
-        const yesterday = new Date(now)
-        yesterday.setDate(now.getDate() - 1)
+    movieWatchlist.forEach((movie, index) => {
+      const movieDetails = details[index]?.data
+      const airDate = movieDetails?.release_date
+      if (!movieDetails || !airDate || new Date(airDate) < yesterday) return
 
-        if (airDate < yesterday) continue
-
-        movieUpcoming.push({
-          tmdbId: movie.tmdbId,
-          name: movie.name,
-          poster: movie.poster,
-          backdrop: movie.backdrop,
-          type: 'movie',
-          movie: movieDetails,
-          airDate: airDateString,
-        })
-      } catch (error) {
-        console.error(`Failed to fetch movie details for ${movie.tmdbId}:`, error)
-      }
-    }
+      movieUpcoming.push({ ...movie, movie: movieDetails, airDate })
+    })
 
     const sortedMovies = movieUpcoming.sort((a, b) => new Date(a.airDate).getTime() - new Date(b.airDate).getTime())
 
@@ -544,14 +535,7 @@ export const getTrendingMovies = action({
       page: String(page),
     })
 
-    await context.runMutation(api.movieInfo.saveMovieInfo, {
-      movies: results.results
-        .map((movie: TmdbMovie) => {
-          const runtime = movie.runtime
-          return runtime ? { tmdbId: movie.id, runtime } : null
-        })
-        .filter(movie => movie !== null),
-    })
+    await saveRuntimes(context, results.results)
 
     return results
   },

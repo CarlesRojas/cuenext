@@ -5,11 +5,11 @@ import useSearchParams from '#/hooks/useSearchParams'
 import useShowInfo from '#/hooks/useShowInfo'
 import { useWatchEpisode } from '#/hooks/useWatchEpisode'
 import { useWatchMovie } from '#/hooks/useWatchMovie'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import type { MovieSectionItem, TvSectionItem } from '#/type/section'
 import { UrlParamsSchema } from '#/type/url'
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { useWindowSize } from 'usehooks-ts'
 import { api } from '../../../convex/_generated/api'
 
 export enum List {
@@ -136,7 +136,7 @@ function RouteComponent() {
   const { list } = Route.useParams()
   const { media } = useSearchParams()
 
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const getTitle = () => {

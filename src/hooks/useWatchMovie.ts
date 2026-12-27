@@ -1,9 +1,11 @@
 import { api } from '#/../convex/_generated/api'
 import { useMediaUserState } from '#/hooks/useMediaUserState'
+import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { useOptimisticMutation } from '#/hooks/useOptimisticMutation'
 import { useUndoableAction } from '#/hooks/useUndoableAction'
+import { optimisticUnwatchMovie, optimisticWatchMovie } from '#/lib/optimisticTitles'
 import type { MovieSectionItem } from '#/type/section'
 import { useClerk } from '@clerk/tanstack-react-start'
-import { useMutation as useDbMutation } from 'convex/react'
 
 // Section items already carry watchedAt, so watchlist cards derive the watched state
 // locally by passing `knownIsWatched` and skip the query; the detail page (which builds
@@ -11,18 +13,19 @@ import { useMutation as useDbMutation } from 'convex/react'
 // user-state query.
 export function useWatchMovie(movie: MovieSectionItem, knownIsWatched?: boolean) {
   const clerk = useClerk()
+  const isSignedIn = useIsSignedIn()
 
   const { userState, isUserStateLoading } = useMediaUserState('movie', movie.tmdbId, knownIsWatched === undefined)
   const isWatched = knownIsWatched !== undefined ? knownIsWatched : userState?.isWatched
   const isWatchedLoading = knownIsWatched === undefined && isUserStateLoading
 
-  const markMovieWatched = useDbMutation(api.watch.markMovieWatched)
-  const unmarkMovieWatched = useDbMutation(api.watch.unmarkMovieWatched)
+  const markMovieWatched = useOptimisticMutation(api.watch.markMovieWatched, optimisticWatchMovie)
+  const unmarkMovieWatched = useOptimisticMutation(api.watch.unmarkMovieWatched, optimisticUnwatchMovie)
 
-  const { run, isPending } = useUndoableAction()
+  const run = useUndoableAction()
 
   const onToggleWatch = () => {
-    if (!clerk.isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
+    if (!isSignedIn) return clerk.openSignIn({ forceRedirectUrl: window.location.href })
 
     const target = { type: 'movie' as const, tmdbId: movie.tmdbId, title: movie.name }
 
@@ -41,11 +44,9 @@ export function useWatchMovie(movie: MovieSectionItem, knownIsWatched?: boolean)
       })
   }
 
-  const isLoading = isWatchedLoading || isPending
-
   return {
     isWatched,
-    isWatchedLoading: isLoading,
+    isWatchedLoading,
     onToggleWatch,
   }
 }

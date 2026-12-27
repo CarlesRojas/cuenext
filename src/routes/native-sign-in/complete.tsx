@@ -2,7 +2,7 @@ import { ClerkReady, NativeSignInStatus } from '#/component/NativeSignInStatus'
 import { useAuth, useClerk } from '@clerk/tanstack-react-start'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import z from 'zod'
+import * as z from 'zod'
 
 // Loaded by the iOS app's web view with the ticket returned by /native-sign-in/done.
 export const Route = createFileRoute('/native-sign-in/complete')({

@@ -5,11 +5,11 @@ import FollowMovie from '#/component/FollowMovie'
 import { InfiniteMediaList } from '#/component/InfiniteMediaList'
 import RowCard from '#/component/RowCard'
 import useSearchParams from '#/hooks/useSearchParams'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import type { TmdbMovieMinimal, TmdbTvMinimal } from '#/type/tmdb'
 import { UrlParamsSchema } from '#/type/url'
 import { createFileRoute } from '@tanstack/react-router'
-import { useWindowSize } from 'usehooks-ts'
 
 export const Route = createFileRoute('/search')({
   component: RouteComponent,
@@ -27,7 +27,7 @@ function MovieWrapper(props: TmdbMovieMinimal) {
 function RouteComponent() {
   const { media, query } = useSearchParams()
 
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   return (

@@ -55,6 +55,8 @@ function UpcomingPage() {
                 errorMessage="Failed to load upcoming movies."
                 groupBy={movie => new Date(movie.airDate)}
                 showTotalResults={false}
+                // It depends on what the user tracks, so each visit shows the last list and refreshes it
+                staleTime={0}
               />
             )}
 
@@ -69,6 +71,8 @@ function UpcomingPage() {
                 errorMessage="Failed to load upcoming TV episodes."
                 groupBy={episode => new Date(episode.airDate)}
                 showTotalResults={false}
+                // It depends on what the user tracks, so each visit shows the last list and refreshes it
+                staleTime={0}
               />
             )}
           </div>

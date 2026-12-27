@@ -105,6 +105,10 @@ export function useCountryDetection({ onDetected }: Props) {
     },
     staleTime: 1000 * 60 * 60 * 24 * 7, // 1 week
     gcTime: 1000 * 60 * 60 * 24 * 7, // 1 week
+    // It also reports the country to the screen that asked for it, so it has to run for each one
+    // instead of being read from the cache. The country itself is already kept in localStorage.
+    refetchOnMount: 'always',
+    persister: undefined,
     retry: false,
   })
 }

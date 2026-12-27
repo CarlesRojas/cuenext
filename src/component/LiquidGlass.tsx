@@ -101,11 +101,9 @@ export function LiquidGlass({
       }
     }
 
-    redrawGlass()
-
-    const observer = new ResizeObserver(() => {
-      redrawGlass()
-    })
+    // It also runs once when it starts observing, with the size already known, so measuring here
+    // would only make the browser lay out the page one more time
+    const observer = new ResizeObserver(redrawGlass)
     observer.observe(containerRef.current)
 
     return () => observer.disconnect()

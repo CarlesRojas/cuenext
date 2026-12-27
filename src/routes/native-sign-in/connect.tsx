@@ -2,7 +2,7 @@ import { ClerkReady, NativeSignInStatus } from '#/component/NativeSignInStatus'
 import { useAuth, useClerk } from '@clerk/tanstack-react-start'
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import z from 'zod'
+import * as z from 'zod'
 
 // Opened by the iOS app in its system sign in sheet when a signed in user connects a Google account from Manage
 // account. The ticket signs the user in here, then Google is connected and /native-sign-in/connected returns to the app.

@@ -7,6 +7,7 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import { movieExtrasQuery, showExtrasQuery } from '#/hooks/useMediaExtras'
 import { useAnimatedItems } from '#/hooks/useAnimatedItems'
 import { useReviewActions, useTitleReviews } from '#/hooks/useTitleReviews'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import { tmdbStale } from '#/lib/tmdbQuery'
 import type { MediaType } from '#/type/media'
@@ -17,7 +18,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useAction } from 'convex/react'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import { useState } from 'react'
-import { useIntersectionObserver, useWindowSize } from 'usehooks-ts'
+import { useIntersectionObserver } from 'usehooks-ts'
 
 interface ReviewsProps {
   tmdbId: number
@@ -28,7 +29,7 @@ interface ReviewsProps {
 }
 
 export function Reviews({ tmdbId, media, title, poster, backdrop }: ReviewsProps) {
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isReviewDialogOpen, setIsReviewDialogOpen] = useState(false)

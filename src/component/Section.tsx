@@ -1,12 +1,18 @@
 import { Button } from '#/component/ui/button'
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '#/component/ui/carousel'
 import { useAnimatedItems } from '#/hooks/useAnimatedItems'
+import { useWindowSize } from '#/hooks/useWindowSize'
 import { cn } from '#/lib/cn'
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { useLocalStorage, useWindowSize } from 'usehooks-ts'
+import { useDeferredValue } from 'react'
+import { useLocalStorage } from 'usehooks-ts'
+
+// Same size as a PosterCard
+const POSTER_CLASS_NAME = 'aspect-2/3 w-[40vw] sm:w-52 lg:w-56 xl:w-60'
+const MIN_POSTER_WIDTH = 160
 
 interface SectionProps {
   sectionKey: string
@@ -41,7 +47,7 @@ export function Section({
   twoRows = false,
   end,
 }: SectionProps) {
-  const { width = 0 } = useWindowSize()
+  const { width } = useWindowSize()
   const isMobile = width < 768
 
   const [isCollapsed, setIsCollapsed] = useLocalStorage(`CUENEXT-section-${sectionKey}-collapsed`, defaultCollapsed)
@@ -53,6 +59,11 @@ export function Section({
   if (!twoRows || items.length === 2) items.forEach(item => columns.push([item]))
   else for (let index = 0; index < items.length; index += 2) columns.push(items.slice(index, index + 2))
   if (end) columns.push([end])
+
+  // The covers past the edge of the screen are drawn right after the first paint, so opening a
+  // screen doesn't wait for them. Meanwhile they leave their space, for the scroll position.
+  const showAllCovers = useDeferredValue(true, false)
+  const visibleColumns = Math.ceil(width / MIN_POSTER_WIDTH)
 
   const itemClassName = cn(
     'duration-slow basis-auto transition-[margin]',
@@ -116,7 +127,13 @@ export function Section({
                 <CarouselContent className={cn('z-0 -ml-4 pt-3 pb-8 md:-ml-8')}>
                   {columns.map((column, index) => (
                     <CarouselItem key={index} className={itemClassName}>
-                      {column.length === 1 ? column[0] : <div className="flex flex-col gap-4">{column}</div>}
+                      {twoRows && !showAllCovers && index >= visibleColumns ? (
+                        <div className={POSTER_CLASS_NAME} />
+                      ) : column.length === 1 ? (
+                        column[0]
+                      ) : (
+                        <div className="flex flex-col gap-4">{column}</div>
+                      )}
                     </CarouselItem>
                   ))}
                 </CarouselContent>

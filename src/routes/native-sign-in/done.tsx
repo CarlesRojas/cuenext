@@ -6,7 +6,7 @@ import { auth, clerkClient } from '@clerk/tanstack-react-start/server'
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { useEffect, useRef, useState } from 'react'
-import z from 'zod'
+import * as z from 'zod'
 
 // Only sessions created by the sign in that just happened get a ticket, so a link to this page can't be used to
 // hand an existing web session to another app.

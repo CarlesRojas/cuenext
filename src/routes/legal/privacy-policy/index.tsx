@@ -432,5 +432,3 @@ function PrivacyPolicy() {
     </main>
   )
 }
-
-export default PrivacyPolicy

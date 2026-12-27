@@ -82,6 +82,7 @@ export const listShowTrackState = query({
     const startedIds = new Set(nextEpisodes.filter(ep => ep.lastWatchedAt !== null).map(ep => ep.showTmdbId))
 
     return {
+      startedIds: [...startedIds],
       stoppedIds: stoppedShows.map(show => show.tmdbId).filter(id => startedIds.has(id)),
       finishedIds: nextEpisodes.filter(isShowFinished).map(ep => ep.showTmdbId),
     }

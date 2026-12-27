@@ -46,14 +46,17 @@ vi.mock('convex/react', () => {
       await queryClient.invalidateQueries()
       return result
     }
+  const mutation = call((reference, args) => backend.mutation(reference, args))
 
   return {
-    useMutation: call((reference, args) => backend.mutation(reference, args)),
+    // The optimistic updates have their own test
+    useMutation: (reference: FunctionReference<'mutation'>) =>
+      Object.assign(mutation(reference), { withOptimisticUpdate: () => mutation(reference) }),
     useAction: call((reference, args) => backend.action(reference, args)),
   }
 })
 
-vi.mock('@clerk/tanstack-react-start', () => ({ useClerk: () => ({ isSignedIn: true }) }))
+vi.mock('@clerk/tanstack-react-start', () => ({ useClerk: () => ({}), useAuth: () => ({ isSignedIn: true }) }))
 
 beforeEach(() => {
   backend = createBackend()

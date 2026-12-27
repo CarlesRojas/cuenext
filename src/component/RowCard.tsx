@@ -115,6 +115,7 @@ export default function RowCard(props: Props) {
       <Link
         to="/media/$media/$tmdbId"
         params={{ tmdbId: id.toString(), media }}
+        state={{ mediaPreview: { title, poster: posterPath, backdrop: backdropPath } }}
         search={searchParams}
         className="duration-slow relative grid h-full w-full grid-cols-[auto_1fr] grid-rows-1 gap-2 overflow-hidden rounded-[22px] border border-neutral-500/40 bg-neutral-800 shadow-xl transition-transform hover:scale-[1.05] focus-visible:scale-[1.05] disabled:pointer-events-none"
         disabled={isFollowLoading}
