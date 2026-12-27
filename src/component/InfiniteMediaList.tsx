@@ -29,6 +29,7 @@ interface InfiniteMediaListProps<TItem> {
   errorMessage?: string
   groupBy?: (item: TItem) => Date
   showTotalResults?: boolean
+  staleTime?: number
 }
 
 export function InfiniteMediaList<TItem>({
@@ -42,6 +43,7 @@ export function InfiniteMediaList<TItem>({
   errorMessage = 'Something went wrong. Try again later',
   groupBy,
   showTotalResults = true,
+  staleTime,
 }: InfiniteMediaListProps<TItem>) {
   const convexAction = useAction(action)
 
@@ -53,7 +55,7 @@ export function InfiniteMediaList<TItem>({
       if (lastPage.page < lastPage.total_pages) return lastPage.page + 1
       return undefined
     },
-    ...tmdbStale(),
+    ...tmdbStale(staleTime),
   })
 
   const { ref } = useIntersectionObserver({
