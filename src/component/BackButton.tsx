@@ -20,7 +20,7 @@ const BackButton = ({ className, ...rest }: Props) => {
       size="icon"
       className={className}
       onClick={() => {
-        navigate({ to: '.', replace: true, search: { media: searchParams.media } })
+        navigate({ to: '.', replace: true, resetScroll: false, search: { media: searchParams.media } })
         router.history.back()
       }}
       {...rest}
