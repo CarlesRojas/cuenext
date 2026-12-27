@@ -7,9 +7,9 @@ import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { MAX_REVIEW_LENGTH, useReviewActions, useTitleReviews } from '#/hooks/useTitleReviews'
 import { cn } from '#/lib/cn'
 import type { MediaType } from '#/type/media'
-import { faSpinner, faTimes, faTrash } from '@fortawesome/free-solid-svg-icons'
+import { faTimes, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface ReviewDialogProps {
   type: MediaType
@@ -32,15 +32,22 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
 
   const [rating, setRating] = useState<number | null>(null)
   const [content, setContent] = useState('')
-  const [isSaving, setIsSaving] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+
+  // What was written when saving failed, so nobody has to write it again.
+  const unsavedDraft = useRef<{ rating: number; content: string } | null>(null)
 
   // Reopening starts from whatever is stored, so an edit never begins from a stale draft.
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      unsavedDraft.current = null
+      return
+    }
 
-    setRating(myReview?.rating ?? null)
-    setContent(myReview?.content ?? '')
+    const review = unsavedDraft.current ?? myReview
+
+    setRating(review?.rating ?? null)
+    setContent(review?.content ?? '')
   }, [open, myReview?.rating, myReview?.content])
 
   // The score is what a review is built on, so writing without one is not a review to post.
@@ -50,7 +57,9 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
   const onSave = async () => {
     if (rating === null || isTooLong) return
 
-    setIsSaving(true)
+    // The new rating is already on screen, so the dialog has nothing to wait for
+    onOpenChange(false)
+
     const saved = await saveReview({
       type,
       tmdbId,
@@ -60,18 +69,18 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
       poster: poster ?? null,
       backdrop: backdrop ?? null,
     })
-    setIsSaving(false)
 
-    if (saved !== undefined) onOpenChange(false)
+    if (saved !== undefined) return
+
+    unsavedDraft.current = { rating, content }
+    onOpenChange(true)
   }
 
-  const onDelete = async () => {
+  const onDelete = () => {
     if (!myReview) return
 
-    setIsSaving(true)
-    await deleteReview({ reviewId: myReview.id })
-    setIsSaving(false)
     onOpenChange(false)
+    deleteReview({ reviewId: myReview.id })
   }
 
   return (
@@ -93,7 +102,7 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
           <div className="flex min-w-0 grow flex-col gap-3">
             <DialogTitle>{myReview ? 'Edit your review' : 'Rate & review'}</DialogTitle>
 
-            <RatingInput value={rating} onChange={setRating} disabled={isSaving} />
+            <RatingInput value={rating} onChange={setRating} />
           </div>
         </DialogHeader>
 
@@ -101,7 +110,6 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
           <Textarea
             value={content}
             onChange={event => setContent(event.target.value)}
-            disabled={isSaving}
             rows={5}
             maxLength={MAX_REVIEW_LENGTH}
             placeholder={
@@ -118,22 +126,16 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
         </div>
 
         <DialogFooter>
-          <Button onClick={onSave} disabled={isMissingRating || isTooLong || isSaving}>
-            {isSaving && <FontAwesomeIcon icon={faSpinner} className="size-4 animate-spin" />}
+          <Button onClick={onSave} disabled={isMissingRating || isTooLong}>
             <span>{myReview ? 'Save' : 'Post'}</span>
           </Button>
 
-          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             {'Cancel'}
           </Button>
 
           {myReview && (
-            <Button
-              variant="negative"
-              onClick={() => setIsDeleteDialogOpen(true)}
-              disabled={isSaving}
-              className="mr-auto"
-            >
+            <Button variant="negative" onClick={() => setIsDeleteDialogOpen(true)} className="mr-auto">
               <FontAwesomeIcon icon={faTrash} className="size-4" />
               <span>{'Delete'}</span>
             </Button>
@@ -150,14 +152,14 @@ export function ReviewDialog({ type, tmdbId, title, poster, backdrop, open, onOp
 
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="negative" onClick={onDelete} disabled={isSaving}>
+                <Button variant="negative" onClick={onDelete}>
                   <FontAwesomeIcon icon={faTrash} className="size-4" />
                   <span>{'Delete'}</span>
                 </Button>
               </DialogClose>
 
               <DialogClose asChild>
-                <Button variant="secondary" disabled={isSaving}>
+                <Button variant="secondary">
                   <FontAwesomeIcon icon={faTimes} />
                   <span>{'Cancel'}</span>
                 </Button>

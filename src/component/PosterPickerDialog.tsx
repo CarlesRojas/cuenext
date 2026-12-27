@@ -4,13 +4,26 @@ import { useCustomPoster } from '#/hooks/useCustomPoster'
 import { cn } from '#/lib/cn'
 import { getTmdbImageUrl } from '#/lib/tmdbImage'
 import type { MediaType } from '#/type/media'
-import { faSpinner } from '@fortawesome/free-solid-svg-icons'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { convexAction } from '@convex-dev/react-query'
 import { useQuery } from '@tanstack/react-query'
+import type { OptimisticLocalStore } from 'convex/browser'
 import { useMutation as useDbMutation } from 'convex/react'
-import { useState } from 'react'
+import type { FunctionArgs } from 'convex/server'
 import { toast } from 'sonner'
+
+// Every cover on screen changes at once, before the server answers
+function optimisticSetCustomPoster(
+  store: OptimisticLocalStore,
+  poster: FunctionArgs<typeof api.customPoster.setCustomPoster>,
+) {
+  const posters = store.getQuery(api.customPoster.getMyCustomPosters, {})
+  if (!posters) return
+
+  store.setQuery(api.customPoster.getMyCustomPosters, {}, [
+    ...posters.filter(other => other.type !== poster.type || other.tmdbId !== poster.tmdbId),
+    poster,
+  ])
+}
 
 interface PosterPickerDialogProps {
   type: MediaType
@@ -32,8 +45,9 @@ export function PosterPickerDialog({
   onOpenChange,
 }: PosterPickerDialogProps) {
   const currentPoster = useCustomPoster(type, tmdbId) ?? defaultPoster
-  const setCustomPoster = useDbMutation(api.customPoster.setCustomPoster)
-  const [savingPoster, setSavingPoster] = useState<string | null>(null)
+  const setCustomPoster = useDbMutation(api.customPoster.setCustomPoster).withOptimisticUpdate(
+    optimisticSetCustomPoster,
+  )
 
   const { data, isPending, isError } = useQuery({
     ...convexAction(api.tmdb.getPosters, { type, tmdbId }),
@@ -49,17 +63,11 @@ export function PosterPickerDialog({
   )
   const posters = data && [...pinned, ...data]
 
-  const onPick = async (poster: string) => {
-    setSavingPoster(poster)
-
-    try {
-      await setCustomPoster({ type, tmdbId, poster })
-      onOpenChange(false)
-    } catch {
-      toast.error('The poster could not be saved. Please try again.')
-    } finally {
-      setSavingPoster(null)
-    }
+  const onPick = (poster: string) => {
+    onOpenChange(false)
+    setCustomPoster({ type, tmdbId, poster }).catch(() =>
+      toast.error('The poster could not be saved. Please try again.'),
+    )
   }
 
   const message = isError ? 'The posters could not be loaded.' : posters?.length === 0 ? 'No posters available.' : null
@@ -91,11 +99,10 @@ export function PosterPickerDialog({
                   type="button"
                   aria-label={`Poster ${index + 1}`}
                   aria-pressed={poster === currentPoster}
-                  disabled={savingPoster !== null}
                   onClick={() => onPick(poster)}
                   className={cn(
                     'relative aspect-2/3 cursor-pointer overflow-hidden rounded-xl border border-neutral-500/40 bg-neutral-900 outline-none',
-                    'hover:ring-2 hover:ring-white/50 focus-visible:ring-2 focus-visible:ring-white disabled:cursor-default',
+                    'hover:ring-2 hover:ring-white/50 focus-visible:ring-2 focus-visible:ring-white',
                     poster === currentPoster && 'ring-2 ring-sky-500 hover:ring-sky-500',
                   )}
                 >
@@ -105,12 +112,6 @@ export function PosterPickerDialog({
                     loading="lazy"
                     className="size-full object-cover select-none"
                   />
-
-                  {poster === savingPoster && (
-                    <span className="absolute inset-0 flex items-center justify-center bg-black/60">
-                      <FontAwesomeIcon icon={faSpinner} spin className="size-6" />
-                    </span>
-                  )}
                 </button>
               ))}
             </div>

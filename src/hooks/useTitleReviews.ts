@@ -1,5 +1,6 @@
 import { api } from '#/../convex/_generated/api'
 import { useIsSignedIn } from '#/hooks/useIsSignedIn'
+import { optimisticDeleteReview, optimisticSaveReview, optimisticToggleUpvote } from '#/lib/optimisticReviews'
 import type { MediaType } from '#/type/media'
 import { useClerk, useUser } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
@@ -62,9 +63,9 @@ export function useReviewActions() {
   const isSignedIn = useIsSignedIn()
   const { user } = useUser()
 
-  const saveReviewMutation = useDbMutation(api.reviews.saveReview)
-  const deleteReviewMutation = useDbMutation(api.reviews.deleteReview)
-  const toggleUpvoteMutation = useDbMutation(api.reviews.toggleUpvote)
+  const saveReviewMutation = useDbMutation(api.reviews.saveReview).withOptimisticUpdate(optimisticSaveReview)
+  const deleteReviewMutation = useDbMutation(api.reviews.deleteReview).withOptimisticUpdate(optimisticDeleteReview)
+  const toggleUpvoteMutation = useDbMutation(api.reviews.toggleUpvote).withOptimisticUpdate(optimisticToggleUpvote)
 
   const requireSignIn = () => {
     if (isSignedIn) return true
