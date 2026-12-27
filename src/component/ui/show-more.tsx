@@ -2,7 +2,7 @@ import { Button } from '#/component/ui/button'
 import { cn } from '#/lib/cn'
 import type { VariantProps } from 'class-variance-authority'
 import { cva } from 'class-variance-authority'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useEventListener } from 'usehooks-ts'
 
 const showMoreVariants = cva('duration-slow transition-all', {
@@ -52,7 +52,8 @@ function ShowMore({
     if (textRef.current) setIsTruncated(textRef.current.scrollHeight > textRef.current.clientHeight)
   }
 
-  useEffect(checkTruncation, [text, lines])
+  // Before painting, so the button doesn't push what is below once the text is on screen
+  useLayoutEffect(checkTruncation, [text, lines])
   useEventListener('resize', checkTruncation)
 
   return (

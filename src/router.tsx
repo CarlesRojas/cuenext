@@ -31,6 +31,8 @@ export function getRouter() {
 
     defaultPreload: 'intent',
     scrollRestoration: true,
+    // The screens scroll inside this element instead of the window
+    scrollToTopSelectors: ['#scroll-container'],
     defaultStructuralSharing: true,
     defaultPreloadStaleTime: 0,
 

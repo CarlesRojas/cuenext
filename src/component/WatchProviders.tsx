@@ -1,11 +1,13 @@
 import { ProgressiveImage } from '#/component/ProgressiveImage'
 import { Section } from '#/component/Section'
-import type { Country } from '#/hooks/useCountryDetection'
 import { useCountryDetection } from '#/hooks/useCountryDetection'
 import { useMediaExtras } from '#/hooks/useMediaExtras'
 import type { MediaType } from '#/type/media'
 import type { TmdbProvider } from '#/type/tmdb'
-import { useState } from 'react'
+
+const PROVIDER_TYPES = { flatrate: 'Stream', free: 'Free', ads: 'Free with Ads', buy: 'Buy', rent: 'Rent' } as const
+
+type ProviderType = keyof typeof PROVIDER_TYPES
 
 interface WatchProvidersProps {
   tmdbId: number
@@ -15,20 +17,10 @@ interface WatchProvidersProps {
 
 interface ProviderListProps {
   providers: TmdbProvider[]
-  type: string
+  type: ProviderType
 }
 
 function ProviderList({ providers, type }: ProviderListProps) {
-  if (!providers.length) return null
-
-  const typeLabels: Record<string, string> = {
-    flatrate: 'Stream',
-    buy: 'Buy',
-    rent: 'Rent',
-    free: 'Free',
-    ads: 'Free with Ads',
-  }
-
   const filteredProviders = providers.filter(provider => {
     const currentName = provider.provider_name.toLowerCase()
 
@@ -41,11 +33,9 @@ function ProviderList({ providers, type }: ProviderListProps) {
     return !hasIncludedProvider
   })
 
-  if (filteredProviders.length === 0) return null
-
   return (
     <div className="flex w-fit basis-auto flex-col gap-2 rounded-2xl border border-neutral-500/40 bg-neutral-800 p-2 shadow-xl">
-      <h4 className="text-sm font-medium opacity-80">{typeLabels[type]}</h4>
+      <h4 className="text-sm font-medium opacity-80">{PROVIDER_TYPES[type]}</h4>
 
       <div className="flex flex-wrap gap-2">
         {filteredProviders.map(provider => (
@@ -69,30 +59,29 @@ function ProviderList({ providers, type }: ProviderListProps) {
   )
 }
 
-export function WatchProviders({ tmdbId, media, releaseDate }: WatchProvidersProps) {
-  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null)
+// Same size as a ProviderList with two providers
+function ProviderListSkeleton(_: { isLoading: true }) {
+  return <div className="h-24 w-31 animate-pulse rounded-2xl border border-neutral-500/40 bg-neutral-800 shadow-xl" />
+}
 
-  useCountryDetection({ onDetected: country => setSelectedCountry(country) })
+export function WatchProviders({ tmdbId, media, releaseDate }: WatchProvidersProps) {
+  const country = useCountryDetection()
 
   const { movie, show } = useMediaExtras(media, tmdbId)
-
   const query = media === 'movie' ? movie : show
-  const data = query.data?.['watch/providers']
-  const isLoading = query.isLoading
 
-  const countryData = selectedCountry ? data?.results[selectedCountry.code] : null
-  // const availableCountries = getCountries(data?.results ? Object.keys(data.results) : []).sort((a, b) =>
-  //   a.name.localeCompare(b.name),
-  // )
+  const isLoading = query.isLoading || !country
+  const countryData = country && query.data?.['watch/providers']?.results[country.code]
+  const types = (Object.keys(PROVIDER_TYPES) as ProviderType[]).filter(type => countryData?.[type]?.length)
 
   const hasBeenReleased = releaseDate && new Date(releaseDate) <= new Date()
 
   return (
     <Section
       sectionKey="watch-providers"
-      title={`Where to watch in ${selectedCountry ? selectedCountry.name : 'your country'}`}
+      title={`Where to watch in ${country ? country.name : 'your country'}`}
       besidesTitle={
-        countryData && countryData.link && (
+        countryData?.link && (
           <a
             href={countryData.link}
             target="_blank"
@@ -104,19 +93,18 @@ export function WatchProviders({ tmdbId, media, releaseDate }: WatchProvidersPro
         )
       }
     >
-      {countryData && countryData.flatrate && <ProviderList providers={countryData.flatrate} type="flatrate" />}
-      {countryData && countryData.free && <ProviderList providers={countryData.free} type="free" />}
-      {countryData && countryData.ads && <ProviderList providers={countryData.ads} type="ads" />}
-      {countryData && countryData.buy && <ProviderList providers={countryData.buy} type="buy" />}
-      {countryData && countryData.rent && <ProviderList providers={countryData.rent} type="rent" />}
+      {isLoading && Array.from({ length: 3 }, (_, index) => <ProviderListSkeleton key={index} isLoading />)}
 
-      {!isLoading && selectedCountry && !countryData && (
-        <p className="pointer-events-none -mt-2 tracking-wide text-neutral-500">
+      {!isLoading && types.map(type => <ProviderList key={type} providers={countryData?.[type] ?? []} type={type} />)}
+
+      {/* As tall as a ProviderList */}
+      {!isLoading && types.length === 0 && (
+        <p className="pointer-events-none flex h-24 max-w-[85vw] items-center rounded-2xl border border-neutral-500/40 bg-neutral-800 px-4 tracking-wide text-neutral-400 shadow-xl">
           {!hasBeenReleased
             ? releaseDate
               ? `This ${media === 'tv' ? 'show' : 'movie'} will release on ${new Date(releaseDate).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
               : 'Not released yet'
-            : `No streaming providers available in ${selectedCountry.name}`}
+            : `No streaming providers available in ${country.name}`}
         </p>
       )}
     </Section>

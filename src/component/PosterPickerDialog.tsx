@@ -75,7 +75,7 @@ export function PosterPickerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-3xl"
+        className="h-[min(85dvh,48rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-3xl"
         aria-describedby={undefined}
         onOpenAutoFocus={event => event.preventDefault()}
       >

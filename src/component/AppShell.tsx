@@ -150,10 +150,11 @@ export default function AppShell({ children }: AppShellProps) {
       )}
 
       <main
-        className="scroll-container relative flex size-full max-h-full min-h-full max-w-full min-w-full overflow-x-hidden"
+        className="scroll-container relative flex size-full max-h-full min-h-full max-w-full min-w-full overflow-x-hidden [scrollbar-gutter:stable]"
         onScroll={onScroll}
         ref={scrollContainer}
         id="scroll-container"
+        data-scroll-restoration-id="scroll-container"
       >
         <div className={cn('h-fit w-full', isMobile && 'pb-21')}>{children}</div>
       </main>

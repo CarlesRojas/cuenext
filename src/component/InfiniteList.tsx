@@ -42,10 +42,10 @@ export function InfiniteList<TItem>({
   })
 
   // Rows fade out when they leave the list (watched, untracked...) and the rest glide up.
-  const rows = useAnimatedItems(results.map((item, index) => <Component key={getKey(item, index)} {...item} />))
-
-  if (isLoading && results.length === 0)
-    return <div className={cn('flex flex-col gap-4', className)}>{LoadingComponent}</div>
+  const isFirstLoad = isLoading && results.length === 0
+  const rows = useAnimatedItems(
+    isFirstLoad ? LoadingComponent : results.map((item, index) => <Component key={getKey(item, index)} {...item} />),
+  )
 
   if (!isLoading && results.length === 0)
     return <p className="pointer-events-none mb-4 font-semibold tracking-wide text-neutral-500">{emptyMessage}</p>
@@ -54,9 +54,11 @@ export function InfiniteList<TItem>({
     <div className={cn('flex flex-col gap-4', className)}>
       <LayoutGroup id="infinite-list">{rows}</LayoutGroup>
 
-      <div ref={ref} className="flex justify-center">
-        {canLoadMore && LoadingComponent}
-      </div>
+      {!isFirstLoad && (
+        <div ref={ref} className="flex justify-center">
+          {canLoadMore && LoadingComponent}
+        </div>
+      )}
     </div>
   )
 }

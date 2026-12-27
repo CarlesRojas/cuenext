@@ -1,18 +1,22 @@
 import { api } from '#/../convex/_generated/api'
 import { PosterCard } from '#/component/PosterCard'
 import { Section } from '#/component/Section'
+import { SignInPrompt } from '#/component/SignInPrompt'
 import { Button } from '#/component/ui/button'
 import WatchEpisode from '#/component/WatchEpisode'
 import WatchMovie from '#/component/WatchMovie'
 import useCheckForNewEpisodes from '#/hooks/useCheckForNewEpisodes'
+import { useIsSignedOut } from '#/hooks/useIsSignedIn'
 import useSearchParams from '#/hooks/useSearchParams'
+import { getSectionCounts, saveSectionCounts } from '#/lib/sectionCounts'
 import { UrlParamsSchema } from '#/type/url'
 import { SignInButton, useAuth } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
-import { faArrowRight, faCalendarDays, faCompass, faSignIn } from '@fortawesome/free-solid-svg-icons'
+import { faArrowRight, faCalendarDays, faCompass } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useEffect } from 'react'
 
 export const Route = createFileRoute('/')({
   component: App,
@@ -21,8 +25,62 @@ export const Route = createFileRoute('/')({
 
 const MAX_SECTION_ITEMS = 12
 
+interface SectionPlaceholder {
+  name: string
+  sectionKey: string
+  title: string
+  defaultCollapsed?: boolean
+  hasReleaseDatesLink?: boolean
+}
+
+// In the order they are drawn, with the names the server gives them
+const TV_SECTIONS: Array<SectionPlaceholder> = [
+  { name: 'watchNext', sectionKey: 'tv-watch-next', title: 'Watch next' },
+  { name: 'haventStarted', sectionKey: 'tv-havent-started', title: "Haven't started" },
+  {
+    name: 'waitingForEpisodes',
+    sectionKey: 'tv-waiting-for-episodes',
+    title: 'Waiting for episodes',
+    hasReleaseDatesLink: true,
+  },
+  { name: 'stoppedWatching', sectionKey: 'tv-stopped-watching', title: 'Stopped watching', defaultCollapsed: true },
+  { name: 'finished', sectionKey: 'tv-finished', title: 'Finished', defaultCollapsed: true },
+]
+
+const MOVIE_SECTIONS: Array<SectionPlaceholder> = [
+  { name: 'watchNext', sectionKey: 'movie-watch-next', title: 'Watch next' },
+  { name: 'unreleased', sectionKey: 'movie-not-released', title: 'Not released yet', hasReleaseDatesLink: true },
+  { name: 'finished', sectionKey: 'movie-finished', title: 'Finished' },
+]
+
+// The sections the user had the last time. The first time only one, which already fills most of the
+// screen, because any other would move if the ones above it turn out to be empty.
+function SectionPlaceholders({ screen, sections }: { screen: string; sections: Array<SectionPlaceholder> }) {
+  const counts = getSectionCounts(screen)
+  const visibleSections = counts ? sections.filter(({ name }) => counts[name] > 0) : sections.slice(0, 1)
+
+  return visibleSections.map(({ name, sectionKey, title, defaultCollapsed, hasReleaseDatesLink }) => (
+    <Section
+      key={sectionKey}
+      sectionKey={sectionKey}
+      title={title}
+      defaultCollapsed={defaultCollapsed}
+      below={hasReleaseDatesLink && <div className="h-11" />}
+      twoRows
+    >
+      {Array.from({ length: Math.min(counts?.[name] ?? 10, 10) }, (_, index) => (
+        <PosterCard key={index} isLoading />
+      ))}
+    </Section>
+  ))
+}
+
+const countTitles = (sections: object) =>
+  Object.fromEntries(Object.entries(sections).map(([name, titles]) => [name, titles.length]))
+
 function App() {
-  const { isLoaded, isSignedIn } = useAuth()
+  const { isSignedIn } = useAuth()
+  const isSignedOut = useIsSignedOut()
   const { media } = useSearchParams()
 
   const { data: tvSections, isPending: tvSectionsLoading } = useQuery({
@@ -35,6 +93,14 @@ function App() {
     enabled: media === 'movie' && !!isSignedIn,
   })
 
+  useEffect(() => {
+    if (tvSections) saveSectionCounts('tv', countTitles(tvSections))
+  }, [tvSections])
+
+  useEffect(() => {
+    if (movieSections) saveSectionCounts('movie', countTitles(movieSections))
+  }, [movieSections])
+
   useCheckForNewEpisodes({ waitingForEpisodes: tvSections?.waitingForEpisodes })
 
   return (
@@ -43,39 +109,11 @@ function App() {
         <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">Watchlist</h1>
       </header>
 
-      {isLoaded && !isSignedIn && (
-        <div className="screen-px mb-8 flex flex-col gap-4">
-          <span className="font-semibold tracking-wide text-neutral-500">
-            Sign in to view upcoming movies and TV episodes
-          </span>
-
-          <SignInButton mode="modal">
-            <Button>
-              <FontAwesomeIcon icon={faSignIn} size="lg" />
-              <span>Sign in</span>
-            </Button>
-          </SignInButton>
-        </div>
-      )}
+      <SignInPrompt />
 
       {media === 'tv' ? (
         <div className="flex flex-col gap-6">
-          {tvSectionsLoading &&
-            ['Watch next', "Haven't started", 'Waiting for episodes', 'Stopped watching', 'Finished'].map(
-              (title, i) => (
-                <Section
-                  sectionKey={`tv-${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-                  title={title}
-                  key={i}
-                  defaultCollapsed={!['Watch next', "Haven't started"].includes(title)}
-                  twoRows
-                >
-                  {Array.from({ length: 10 }).map((_, epispdeIndex) => (
-                    <PosterCard key={epispdeIndex} isLoading />
-                  ))}
-                </Section>
-              ),
-            )}
+          {tvSectionsLoading && !isSignedOut && <SectionPlaceholders screen="tv" sections={TV_SECTIONS} />}
 
           {tvSections && Object.values(tvSections).every(section => section.length === 0) && (
             <div className="screen-px mb-8 flex flex-col gap-4">
@@ -252,19 +290,7 @@ function App() {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
-          {movieSectionsLoading &&
-            ['Watch next', ''].map((title, i) => (
-              <Section
-                sectionKey={`movie-${title.toLowerCase().replace(/[^a-z0-9]/g, '-') || 'loading'}`}
-                title={title}
-                key={i}
-                twoRows
-              >
-                {Array.from({ length: 10 }).map((_, epispdeIndex) => (
-                  <PosterCard key={epispdeIndex} isLoading />
-                ))}
-              </Section>
-            ))}
+          {movieSectionsLoading && !isSignedOut && <SectionPlaceholders screen="movie" sections={MOVIE_SECTIONS} />}
 
           {movieSections && Object.values(movieSections).every(section => section.length === 0) && (
             <div className="screen-px mb-8 flex flex-col gap-4">

@@ -169,4 +169,9 @@ const ShowEpisode = ({
   )
 }
 
+// Same size as a ShowEpisode
+export function ShowEpisodeSkeleton() {
+  return <div className="h-20 w-full animate-pulse rounded-[15px] border border-neutral-500/40 bg-neutral-700/60" />
+}
+
 export default ShowEpisode

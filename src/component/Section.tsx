@@ -65,8 +65,10 @@ export function Section({
   const showAllCovers = useDeferredValue(true, false)
   const visibleColumns = Math.ceil(width / MIN_POSTER_WIDTH)
 
+  // Only the slides at the ends follow the sidebar's animation: the last placeholder stops being the
+  // last when more titles arrive, and an animated margin there would drag them all sideways.
   const itemClassName = cn(
-    'duration-slow basis-auto transition-[margin]',
+    'duration-slow basis-auto transition-none first:transition-[margin] last:transition-[margin]',
     'first:md:ml-aside first:sidebar-collapsed:md:ml-aside-collapsed',
     'last:md:mr-aside-collapsed last:sidebar-collapsed:md:mr-aside',
   )

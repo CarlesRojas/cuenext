@@ -1,10 +1,12 @@
 import { PosterCard } from '#/component/PosterCard'
-import { ProfileReviewCard } from '#/component/ProfileReviewCard'
+import { ProfileReviewCard, ProfileReviewCardSkeleton } from '#/component/ProfileReviewCard'
 import { Section } from '#/component/Section'
 import { NativeSelect, NativeSelectOption } from '#/component/ui/native-select'
 import { Button } from '#/component/ui/button'
+import { useIsSignedOut } from '#/hooks/useIsSignedIn'
 import useSearchParams from '#/hooks/useSearchParams'
 import { cn } from '#/lib/cn'
+import { getSectionCounts, saveSectionCounts } from '#/lib/sectionCounts'
 import { UrlParamsSchema } from '#/type/url'
 import { SignInButton, useAuth, useUser } from '@clerk/tanstack-react-start'
 import { convexQuery } from '@convex-dev/react-query'
@@ -62,22 +64,28 @@ function StatCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-1 rounded-[22px] border border-neutral-500/40 bg-neutral-800 p-4 lg:gap-2 lg:p-5',
+        'flex flex-col gap-1 rounded-[22px] border border-neutral-500/40 bg-neutral-800 p-4 lg:gap-2 lg:p-5 xl:p-4 2xl:p-5',
         className,
       )}
     >
-      {/* A watch time like "1y 2m 3d 4h" has to fit a narrow card, so the value wraps
+      {/* Tall enough for a line, which the loading icon isn't.
+          A watch time like "1y 2m 3d 4h" has to fit a narrow card, so the value wraps
           inside the card instead of widening it. */}
-      <div className="relative isolate h-fit w-fit max-w-full">
+      <div className="relative isolate min-h-7 w-fit max-w-full sm:min-h-8 lg:min-h-9 xl:min-h-8 2xl:min-h-9">
         <span
           className={cn(
-            'absolute inset-0 text-xl font-bold break-words opacity-90 blur-lg sm:text-2xl lg:text-3xl',
+            'absolute inset-0 text-xl font-bold break-words opacity-90 blur-lg sm:text-2xl lg:text-3xl xl:text-2xl 2xl:text-3xl',
             colorClassName,
           )}
         >
           {value}
         </span>
-        <span className={cn('relative z-10 text-xl font-bold break-words sm:text-2xl lg:text-3xl', colorClassName)}>
+        <span
+          className={cn(
+            'relative z-10 text-xl font-bold break-words sm:text-2xl lg:text-3xl xl:text-2xl 2xl:text-3xl',
+            colorClassName,
+          )}
+        >
           {value}
         </span>
       </div>
@@ -122,7 +130,8 @@ export const Route = createFileRoute('/profile')({
 
 function ProfilePage() {
   const { media } = useSearchParams()
-  const { isLoaded, isSignedIn } = useAuth()
+  const { isSignedIn } = useAuth()
+  const isSignedOut = useIsSignedOut()
   const { user } = useUser()
 
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>('all')
@@ -214,9 +223,22 @@ function ProfilePage() {
     ratingFilter === 'all' ? true : ratingFilter === 'unrated' ? item.rating === null : item.rating === ratingFilter,
   )
 
-  // Disabled queries stay pending forever, so a signed-out visitor is never "loading".
+  // Disabled queries stay pending forever, so a signed-out visitor is never "loading". While Clerk
+  // is still finding out who is there, it is.
   const isLoadingLibrary =
-    !!isSignedIn && ((media === 'tv' ? tvSectionsLoading : movieSectionsLoading) || myReviewsLoading)
+    !isSignedOut && ((media === 'tv' ? tvSectionsLoading : movieSectionsLoading) || myReviewsLoading)
+
+  // The covers and the reviews show up together, so a section never changes its height twice
+  const visibleLibrary = isLoadingLibrary ? [] : filteredLibrary
+  const visibleReviews = isLoadingLibrary ? [] : writtenReviews
+
+  const screen = `profile-${media}`
+  const counts = getSectionCounts(screen)
+
+  useEffect(() => {
+    if (isSignedIn && !isLoadingLibrary)
+      saveSectionCounts(screen, { library: libraryItems.length, reviews: writtenReviews.length })
+  }, [screen, isSignedIn, isLoadingLibrary, libraryItems.length, writtenReviews.length])
 
   return (
     <div className="screen-py flex w-full flex-col gap-8">
@@ -227,13 +249,13 @@ function ProfilePage() {
           <p className="mt-2 text-neutral-400">
             {user
               ? `Signed in as ${user.fullName || user.username || user.primaryEmailAddress?.emailAddress}`
-              : isLoaded && !isSignedIn
+              : isSignedOut
                 ? 'Sign in to view your stats'
                 : '\u00A0'}
           </p>
         </div>
 
-        {isLoaded && !isSignedIn && (
+        {isSignedOut && (
           <SignInButton mode="modal">
             <Button>
               <FontAwesomeIcon icon={faSignIn} size="lg" />
@@ -244,7 +266,9 @@ function ProfilePage() {
       </header>
 
       <section className="screen-px">
-        <div className="grid w-full max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 xl:grid-cols-6">
+        {/* The first card is the watch time, the longest value: in one row it needs more width to stay
+            in one line, or the page would move down when it loads */}
+        <div className="grid w-full max-w-6xl grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 xl:grid-cols-[1.4fr_repeat(5,1fr)]">
           {isSignedIn && media === 'tv' && (
             <>
               <StatCard
@@ -379,88 +403,85 @@ function ProfilePage() {
       </section>
 
       <div className="flex flex-col gap-6">
-        {isLoadingLibrary &&
-          [media === 'tv' ? 'Finished Shows' : 'Finished Movies', 'Your Reviews'].map((title, i) => (
-            <Section
-              sectionKey={`profile-${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}`}
-              title={title}
-              key={i}
-              twoRows={i === 0}
-            >
-              {Array.from({ length: 10 }).map((_, index) => (
-                <PosterCard key={index} isLoading />
-              ))}
-            </Section>
+        <Section
+          sectionKey={media === 'tv' ? 'profile-shows' : 'profile-movies'}
+          title={media === 'tv' ? 'Finished Shows' : 'Finished Movies'}
+          besidesTitle={<RatingFilterSelect value={ratingFilter} onChange={setRatingFilter} />}
+          twoRows
+        >
+          {isLoadingLibrary &&
+            Array.from({ length: Math.min(counts?.library ?? 10, 10) }, (_, index) => (
+              <PosterCard key={index} isLoading />
+            ))}
+
+          {visibleLibrary.map(item => (
+            <PosterCard
+              key={item.tmdbId}
+              id={item.tmdbId}
+              title={item.name}
+              media={media === 'tv' ? 'tv' : 'movie'}
+              imagePaths={[item.poster, item.backdrop]}
+              showRate
+            />
           ))}
 
-        {!isLoadingLibrary && (
-          <>
-            <Section
-              sectionKey={media === 'tv' ? 'profile-shows' : 'profile-movies'}
-              title={media === 'tv' ? 'Finished Shows' : 'Finished Movies'}
-              besidesTitle={<RatingFilterSelect value={ratingFilter} onChange={setRatingFilter} />}
-              twoRows
-            >
-              {filteredLibrary.map(item => (
-                <PosterCard
-                  key={item.tmdbId}
-                  id={item.tmdbId}
-                  title={item.name}
-                  media={media === 'tv' ? 'tv' : 'movie'}
-                  imagePaths={[item.poster, item.backdrop]}
-                  showRate
-                />
+          {!isLoadingLibrary && filteredLibrary.length === 0 && (
+            <p className="pointer-events-none mt-2 font-semibold tracking-wide text-neutral-500">
+              {libraryItems.length === 0
+                ? media === 'tv'
+                  ? 'Shows you finish or rate will appear here.'
+                  : 'Movies you finish or rate will appear here.'
+                : ratingFilter === 'unrated'
+                  ? 'Everything here is rated.'
+                  : `Nothing rated ${ratingFilter} ★ yet.`}
+            </p>
+          )}
+        </Section>
+
+        {/* The first time nobody knows how tall the library above it is */}
+        {(!isLoadingLibrary || counts) && (
+          <Section
+            sectionKey={media === 'tv' ? 'profile-show-reviews' : 'profile-movie-reviews'}
+            title={media === 'tv' ? 'Your Show Reviews' : 'Your Movie Reviews'}
+          >
+            {isLoadingLibrary &&
+              Array.from({ length: Math.min(counts?.reviews ?? 0, 10) }, (_, index) => (
+                <ProfileReviewCardSkeleton key={index} isLoading />
               ))}
 
-              {filteredLibrary.length === 0 && (
-                <p className="pointer-events-none mt-2 font-semibold tracking-wide text-neutral-500">
-                  {libraryItems.length === 0
-                    ? media === 'tv'
-                      ? 'Shows you finish or rate will appear here.'
-                      : 'Movies you finish or rate will appear here.'
-                    : ratingFilter === 'unrated'
-                      ? 'Everything here is rated.'
-                      : `Nothing rated ${ratingFilter} ★ yet.`}
-                </p>
-              )}
-            </Section>
+            {visibleReviews.map(review => (
+              <ProfileReviewCard
+                key={review.id}
+                type={media === 'tv' ? 'tv' : 'movie'}
+                tmdbId={review.tmdbId}
+                title={review.name}
+                rating={review.rating}
+                content={review.content}
+                poster={review.poster}
+                backdrop={review.backdrop}
+                upvoteCount={review.upvoteCount}
+              />
+            ))}
 
-            <Section
-              sectionKey={media === 'tv' ? 'profile-show-reviews' : 'profile-movie-reviews'}
-              title={media === 'tv' ? 'Your Show Reviews' : 'Your Movie Reviews'}
-            >
-              {writtenReviews.map(review => (
-                <ProfileReviewCard
-                  key={review.id}
-                  type={media === 'tv' ? 'tv' : 'movie'}
-                  tmdbId={review.tmdbId}
-                  title={review.name}
-                  rating={review.rating}
-                  content={review.content}
-                  poster={review.poster}
-                  backdrop={review.backdrop}
-                  upvoteCount={review.upvoteCount}
-                />
-              ))}
-
-              {writtenReviews.length === 0 && (
-                <p className="pointer-events-none mt-2 font-semibold tracking-wide text-neutral-500">
-                  Reviews you write will appear here.
-                </p>
-              )}
-            </Section>
-          </>
+            {!isLoadingLibrary && writtenReviews.length === 0 && (
+              <p className="pointer-events-none mt-2 font-semibold tracking-wide text-neutral-500">
+                Reviews you write will appear here.
+              </p>
+            )}
+          </Section>
         )}
       </div>
 
-      <section className="screen-px">
-        <Button variant="secondary" asChild>
-          <Link to="/widget" search={{ media }}>
-            <FontAwesomeIcon icon={faTableCellsLarge} />
-            <span>Home screen widget</span>
-          </Link>
-        </Button>
-      </section>
+      {(!isLoadingLibrary || counts) && (
+        <section className="screen-px">
+          <Button variant="secondary" asChild>
+            <Link to="/widget" search={{ media }}>
+              <FontAwesomeIcon icon={faTableCellsLarge} />
+              <span>Home screen widget</span>
+            </Link>
+          </Button>
+        </section>
+      )}
     </div>
   )
 }

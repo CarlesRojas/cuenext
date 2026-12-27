@@ -1,5 +1,6 @@
 import type { CacheEntry } from '#/lib/cacheDatabase'
 import { clearCache, pruneCache, readCacheEntries, readCacheEntry, writeCacheEntries } from '#/lib/cacheDatabase'
+import { clearSectionCounts } from '#/lib/sectionCounts'
 import { getSignedInHint } from '#/lib/signedInHint'
 import type { Query, QueryClient, QueryFunctionContext, QueryKey } from '@tanstack/react-query'
 import { notifyManager } from '@tanstack/react-query'
@@ -116,5 +117,6 @@ export function clearQueryCache(queryClient: QueryClient) {
   convexEntries.clear()
   unsavedEntries.clear()
   clearCache()
+  clearSectionCounts()
   queryClient.clear()
 }
